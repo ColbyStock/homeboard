@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Home board</title>
+<meta name="description" content="A full-screen wall display for a TV, like DAKboard: a large clock and date over a slowly shifting painted sky that follows the time of day, with an agenda from Google Calendar, countdowns to upcoming dates and a short note. Built to leave open in a TV or console browser as an ambient screen, with a settings panel to edit countdowns, the note and the clock format.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, ambient, readable from a couch ten feet away
+   IDEA: a window onto the sky that keeps time — the screen is the view, the info floats on it
+   PICTURE: full-bleed canvas sky whose colours follow the real hour, with drifting light and stars at night
+   COLOUR and TYPE: sky gradients lead; white text with soft shadow; one warm accent #ffc773; Outfit 200 for the huge clock
+   LAYOUT: clock and date bottom-left, agenda right column, countdowns and note along the bottom-right */
+:root{color-scheme:dark;--ink:#fff;--dim:rgba(255,255,255,.72);--acc:#ffc773;--glass:rgba(10,14,30,.28)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1026;color:var(--ink);font:300 clamp(14px,1.25vw,26px)/1.35 Outfit,system-ui,sans-serif;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#sky{position:fixed;inset:0;width:100%;height:100%;display:block}
+#stage{position:fixed;inset:0;padding:5vh 5vw;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:1fr auto;gap:4vh 4vw;transition:transform 4s ease}
+.panel{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:1.2em;padding:1.1em 1.3em}
+h2{margin:0 0 .6em;font-weight:400;font-size:.8em;color:var(--dim);letter-spacing:.02em}
+</style>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="stage">
+
+<style>
+#time{grid-column:1;grid-row:2;align-self:end}
+#clock{font-weight:200;font-size:clamp(72px,13vw,300px);line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#clock small{font-size:.28em;font-weight:300;margin-left:.15em;color:var(--dim);letter-spacing:0}
+#date{font-size:clamp(20px,2.4vw,54px);font-weight:300;margin-top:.15em}
+#greet{color:var(--acc);font-size:clamp(16px,1.5vw,32px);margin-top:.2em}
+</style>
+<section id="time">
+  <div id="clock">--:--</div>
+  <div id="date">&nbsp;</div>
+  <div id="greet">&nbsp;</div>
+  <div class="panel" id="notePanel" style="margin-top:1.2em;max-width:34em"><div id="note"></div></div>
+</section>
+
+<style>
+#side{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;gap:3vh;justify-content:flex-start}
+#agenda .day{font-size:.78em;color:var(--acc);margin:.8em 0 .3em;font-weight:400}
+#agenda .day:first-of-type{margin-top:0}
+.ev{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:.6em;padding:.28em 0;border-top:1px solid rgba(255,255,255,.12)}
+.ev b{font-weight:400;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ev span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.muted{color:var(--dim);font-size:.85em}
+#counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(7em,1fr));gap:.8em}
+.cd{text-align:left}
+.cd .n{font-size:2.4em;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+.cd .l{color:var(--dim);font-size:.8em}
+#note{font-size:1.05em;white-space:pre-wrap}
+#agendaList{max-height:46vh;overflow:hidden}
+</style>
+<style>
+#wx .now{display:flex;align-items:center;gap:.6em}
+#wx .now svg{width:3.6em;height:3.6em;flex:none}
+#wx .tmp{font-size:3.4em;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+#wx .cond{color:var(--dim);font-size:.85em}
+#wx .days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4em;margin-top:.8em;text-align:center}
+#wx .days div{font-size:.8em}
+#wx .days svg{width:2em;height:2em;display:block;margin:.15em auto}
+#wx .days b{font-weight:400}
+#wx .days i{font-style:normal;color:var(--dim)}
+#cal{width:100%;height:30vh;border:0;border-radius:.6em;filter:invert(.92) hue-rotate(180deg);background:#fff}
+</style>
+<aside id="side">
+  <div class="panel" id="wx"><h2 id="wxT">Weather</h2><div id="wxB"><div class="muted">Loading weather…</div></div></div>
+  <div class="panel" id="agenda"><h2>Coming up</h2><div id="agendaList"><div class="muted">Add your Google Calendar in ⚙</div></div></div>
+  <div class="panel"><h2>Countdowns</h2><div id="counts"></div></div>
+</aside>
+</div>
+
+<style>
+#gear{position:fixed;top:2vh;left:2vw;width:48px;height:48px;border-radius:50%;border:0;background:rgba(0,0,0,.25);color:#fff;font-size:22px;cursor:pointer;opacity:.25;transition:opacity .3s}
+#gear:hover,#gear:focus-visible{opacity:1;outline:3px solid var(--acc)}
+#fs{left:calc(2vw + 58px)}
+#dlg{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.55);z-index:5}
+#dlg.on{display:grid}
+#dlg form{background:#141a33;border-radius:16px;padding:24px;width:min(640px,92vw);max-height:90vh;overflow:auto;font-size:16px;text-shadow:none}
+#dlg label{display:block;margin:14px 0 6px;color:var(--dim)}
+#dlg input,#dlg textarea,#dlg select{width:100%;font:16px Outfit,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid #39406a;background:#0c1024;color:#fff}
+#dlg textarea{min-height:90px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 11em 44px;gap:8px;margin-bottom:8px}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--acc);color:#1a1300;font:600 16px Outfit,sans-serif;cursor:pointer}
+.btn.ghost{background:#262d52;color:#fff}
+.btn:focus-visible,#dlg input:focus-visible,#dlg textarea:focus-visible,#dlg select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+</style>
+<button id="gear" aria-label="Settings" title="Settings">⚙</button>
+<button id="fs" aria-label="Full screen" title="Full screen" style="position:fixed;top:2vh;width:48px;height:48px;border-radius:50%;border:0;background:rgba(0,0,0,.25);color:#fff;font-size:20px;cursor:pointer;opacity:.25">⛶</button>
+<div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
+  <form id="f">
+    <h3 id="dlgT" style="margin:0 0 4px;font-weight:600">Board settings</h3>
+    <div class="muted">Saved in this browser only, so set them up on the Xbox itself.</div>
+    <label for="fName">Name for the greeting</label>
+    <input id="fName" maxlength="40" placeholder="e.g. Mike">
+    <label for="fCity">Weather city</label>
+    <input id="fCity" maxlength="60" placeholder="e.g. Atlanta">
+    <label for="fU">Temperature</label>
+    <select id="fU"><option value="fahrenheit">°F</option><option value="celsius">°C</option></select>
+    <label for="fCalId">Google Calendar ID (usually your Gmail address)</label>
+    <input id="fCalId" maxlength="120" placeholder="you@gmail.com">
+    <div class="muted" style="margin-top:6px">Your calendar shows only if this browser is signed in to that Google account.</div>
+    <label for="fH">Clock</label>
+    <select id="fH"><option value="12">12-hour</option><option value="24">24-hour</option></select>
+    <label>Countdowns</label>
+    <div id="rows"></div>
+    <button type="button" class="btn ghost" id="addRow">Add countdown</button>
+    <label for="fNote">Note</label>
+    <textarea id="fNote" maxlength="400"></textarea>
+    <div id="fMsg" class="muted" role="status" style="margin-top:10px"></div>
+    <div class="acts"><button type="button" class="btn ghost" id="cancel">Cancel</button><button class="btn">Save</button></div>
+  </form>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseDay=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+
+// ---------- settings ----------
+const yr=new Date().getFullYear();
+const nextXmas=()=>{const n=new Date();let x=new Date(n.getFullYear(),11,25);if(x<new Date(n.getFullYear(),n.getMonth(),n.getDate()))x=new Date(n.getFullYear()+1,11,25);return ymd(x)};
+const DEF={name:'',h:'12',city:'Atlanta, Georgia',lat:33.749,lon:-84.388,unit:'fahrenheit',calId:'',note:'Drink water. Call someone you love.\nSample note: open ⚙ to write your own.',counts:[{l:'Christmas',d:nextXmas()},{l:'New Year',d:(yr+1)+'-01-01'}]};
+let S=DEF;
+try{const r=JSON.parse(localStorage.getItem('homeboard')||'null');if(r)S={...DEF,...r}}catch(e){}
+const save=()=>{try{localStorage.setItem('homeboard',JSON.stringify(S))}catch(e){}};
+
+// ---------- clock ----------
+function tick(){
+  const n=new Date();let h=n.getHours(),suf='';
+  if(S.h==='12'){suf=h<12?'AM':'PM';h=h%12||12}
+  $('#clock').innerHTML=(S.h==='12'?h:pad(h))+':'+pad(n.getMinutes())+(suf?'<small>'+suf+'</small>':'');
+  $('#date').textContent=n.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
+  const hr=n.getHours(),part=hr<5?'Good night':hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
+  $('#greet').textContent=part+(S.name?', '+S.name:'');
+}
+
+// ---------- countdowns ----------
+function counts(){
+  const t=new Date();t.setHours(0,0,0,0);
+  const list=S.counts.filter(c=>c.d&&c.l).map(c=>({...c,n:Math.round((parseDay(c.d)-t)/864e5)})).filter(c=>c.n>=0).sort((a,b)=>a.n-b.n).slice(0,4);
+  $('#counts').innerHTML=list.length?list.map(c=>`<div class="cd"><div class="n">${c.n===0?'Today':c.n}</div><div class="l">${c.n===0?'':c.n===1?'day to ':'days to '}${esc(c.l)}</div></div>`).join(''):'<div class="muted">Add a countdown in ⚙</div>';
+  $('#note').textContent=S.note||'';
+  $('#notePanel').style.display=S.note?'':'none';
+}
+
+// ---------- calendar (Google's embeddable agenda) ----------
+function agenda(){
+  const box=$('#agendaList');
+  if(!S.calId){box.innerHTML='<div class="muted">Add your Google Calendar ID in ⚙</div>';return}
+  const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const src='https://calendar.google.com/calendar/embed?mode=AGENDA&showTitle=0&showNav=0&showPrint=0&showTabs=0&showCalendars=0&showTz=0&showDate=0&bgcolor=%23ffffff&ctz='+encodeURIComponent(tz)+'&src='+encodeURIComponent(S.calId);
+  const f=box.querySelector('iframe');
+  if(f&&f.dataset.src===src){return}
+  box.innerHTML='';const fr=document.createElement('iframe');fr.id='cal';fr.title='Google Calendar agenda';fr.src=src;fr.dataset.src=src;box.appendChild(fr);
+}
+setInterval(()=>{const f=$('#cal');if(f)f.src=f.dataset.src},30*60*1000);
+
+// ---------- weather (Open-Meteo, no key needed) ----------
+const ICON={
+ sun:'<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="12" fill="#ffc773"/><g stroke="#ffc773" stroke-width="4" stroke-linecap="round"><path d="M32 6v8M32 50v8M6 32h8M50 32h8M13.6 13.6l5.6 5.6M44.8 44.8l5.6 5.6M13.6 50.4l5.6-5.6M44.8 19.2l5.6-5.6"/></g></svg>',
+ moon:'<svg viewBox="0 0 64 64"><path d="M40 10a22 22 0 1 0 14 34A18 18 0 0 1 40 10z" fill="#e9e6ff"/></svg>',
+ part:'<svg viewBox="0 0 64 64"><circle cx="24" cy="24" r="10" fill="#ffc773"/><path d="M20 50h26a10 10 0 0 0 0-20 14 14 0 0 0-26 4 8 8 0 0 0 0 16z" fill="#f3f5ff"/></svg>',
+ cloud:'<svg viewBox="0 0 64 64"><path d="M16 48h32a11 11 0 0 0 0-22 16 16 0 0 0-30 4 9 9 0 0 0-2 18z" fill="#dfe4f5"/></svg>',
+ fog:'<svg viewBox="0 0 64 64"><g stroke="#dfe4f5" stroke-width="5" stroke-linecap="round"><path d="M12 24h40M8 34h44M14 44h36"/></g></svg>',
+ rain:'<svg viewBox="0 0 64 64"><path d="M16 38h32a11 11 0 0 0 0-22 16 16 0 0 0-30 4 9 9 0 0 0-2 18z" fill="#dfe4f5"/><g stroke="#7fb8ff" stroke-width="4" stroke-linecap="round"><path d="M22 46l-3 8M33 46l-3 8M44 46l-3 8"/></g></svg>',
+ snow:'<svg viewBox="0 0 64 64"><path d="M16 38h32a11 11 0 0 0 0-22 16 16 0 0 0-30 4 9 9 0 0 0-2 18z" fill="#dfe4f5"/><g fill="#fff"><circle cx="21" cy="50" r="3"/><circle cx="32" cy="54" r="3"/><circle cx="43" cy="50" r="3"/></g></svg>',
+ storm:'<svg viewBox="0 0 64 64"><path d="M16 36h32a11 11 0 0 0 0-22 16 16 0 0 0-30 4 9 9 0 0 0-2 18z" fill="#c9cfe6"/><path d="M34 38l-8 12h7l-4 10 12-15h-7l4-7z" fill="#ffc773"/></svg>'};
+function wmo(c,day){
+  if(c===0)return[day?'sun':'moon','Clear'];
+  if(c<=2)return[day?'part':'cloud',c===1?'Mostly clear':'Partly cloudy'];
+  if(c===3)return['cloud','Cloudy'];
+  if(c===45||c===48)return['fog','Fog'];
+  if(c>=51&&c<=57)return['rain','Drizzle'];
+  if((c>=61&&c<=67)||(c>=80&&c<=82))return['rain',c>=65||c===82?'Heavy rain':'Rain'];
+  if((c>=71&&c<=77)||c===85||c===86)return['snow','Snow'];
+  if(c>=95)return['storm','Thunderstorms'];
+  return['cloud','—'];
+}
+let wxErr=0;
+async function weather(){
+  try{
+    const u=S.unit==='celsius'?'celsius':'fahrenheit';
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${S.lat}&longitude=${S.lon}&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=${u}&wind_speed_unit=${u==='celsius'?'kmh':'mph'}&timezone=auto&forecast_days=5`;
+    const r=await fetch(url);if(!r.ok)throw new Error(r.status);
+    const j=await r.json(),c=j.current,d=j.daily,[ic,label]=wmo(c.weather_code,c.is_day);
+    $('#wxT').textContent='Weather · '+S.city;
+    const days=d.time.map((t,i)=>{const dt=parseDay(t),[di]=wmo(d.weather_code[i],1);
+      return`<div><b>${i===0?'Today':esc(dt.toLocaleDateString(undefined,{weekday:'short'}))}</b>${ICON[di]}${Math.round(d.temperature_2m_max[i])}° <i>${Math.round(d.temperature_2m_min[i])}°</i><br><i>${d.precipitation_probability_max[i]??0}% rain</i></div>`}).join('');
+    $('#wxB').innerHTML=`<div class="now">${ICON[ic]}<div><div class="tmp">${Math.round(c.temperature_2m)}°</div><div class="cond">${label} · feels ${Math.round(c.apparent_temperature)}° · wind ${Math.round(c.wind_speed_10m)} ${u==='celsius'?'km/h':'mph'}</div></div></div><div class="days">${days}</div>`;
+    wxErr=0;
+  }catch(e){wxErr++;if(wxErr>2||!$('#wxB .now'))$('#wxB').innerHTML='<div class="muted">Weather unavailable right now. Retrying…</div>'}
+}
+async function geocode(name){
+  const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name='+encodeURIComponent(name.split(',')[0].trim()));
+  const j=await r.json();const g=j.results&&j.results[0];if(!g)throw new Error('notfound');
+  return{lat:g.latitude,lon:g.longitude,city:g.name+(g.admin1&&g.country_code==='US'?', '+g.admin1:'')};
+}
+setInterval(weather,15*60*1000);
+
+// ---------- sky ----------
+const cv=$('#sky'),cx=cv.getContext('2d');
+const stars=Array.from({length:160},()=>({x:Math.random(),y:Math.random()*.7,r:Math.random()*1.4+.3,p:Math.random()*6}));
+const blobs=Array.from({length:4},(_,i)=>({x:Math.random(),y:.2+Math.random()*.5,s:.002+Math.random()*.004,ph:i*1.7}));
+// palettes by hour: [top, middle, bottom, glow]
+const P=[[0,'#050818','#0b1433','#1a1f4a','#3a3f8f'],[5,'#141a44','#4a3d78','#e0897a','#ffb38a'],[7,'#3d6fb3','#86b6e0','#f3d1a8','#fff0c8'],[11,'#2f6fc0','#6fa8e3','#bcd9f2','#ffffff'],[16,'#3a68ad','#8aa9d6','#f2c58f','#ffe2a8'],[18.5,'#2a2d6b','#a3507a','#ff9a5c','#ffcf7a'],[20,'#0e1236','#262a63','#4d3b70','#7a6bc0'],[24,'#050818','#0b1433','#1a1f4a','#3a3f8f']];
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(a,b,t)=>{const A=hex(a),B=hex(b);return'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')'};
+function pal(h){for(let i=0;i<P.length-1;i++){if(h>=P[i][0]&&h<P[i+1][0]){const t=(h-P[i][0])/(P[i+1][0]-P[i][0]);return[1,2,3,4].map(k=>mix(P[i][k],P[i+1][k],t))}}return P[0].slice(1)}
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function size(){const r=Math.min(devicePixelRatio||1,1.5);cv.width=innerWidth*r;cv.height=innerHeight*r}
+let T=0;
+function paint(){
+  const W=cv.width,H=cv.height,n=new Date(),h=n.getHours()+n.getMinutes()/60,[a,b,c,g]=pal(h);
+  const gr=cx.createLinearGradient(0,0,0,H);gr.addColorStop(0,a);gr.addColorStop(.55,b);gr.addColorStop(1,c);
+  cx.fillStyle=gr;cx.fillRect(0,0,W,H);
+  const night=h<5.5||h>19.5?1:h<7?(7-h)/1.5:h>18?(h-18)/1.5:0;
+  if(night>0)for(const s of stars){cx.globalAlpha=night*(.45+.45*Math.sin(T*.6+s.p));cx.fillStyle='#fff';cx.beginPath();cx.arc(s.x*W,s.y*H,s.r*W/1600,0,7);cx.fill()}
+  cx.globalAlpha=1;cx.globalCompositeOperation='lighter';
+  for(const o of blobs){const x=(o.x+Math.sin(T*o.s+o.ph)*.15)*W,y=(o.y+Math.cos(T*o.s*.8+o.ph)*.08)*H,r=W*.38;
+    const rg=cx.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,g);rg.addColorStop(1,'rgba(0,0,0,0)');cx.globalAlpha=.13;cx.fillStyle=rg;cx.fillRect(0,0,W,H)}
+  cx.globalAlpha=1;cx.globalCompositeOperation='source-over';
+  // horizon hills
+  cx.fillStyle='rgba(0,0,0,.22)';cx.beginPath();cx.moveTo(0,H);
+  for(let x=0;x<=W;x+=W/60)cx.lineTo(x,H*.86-Math.sin(x/W*5+1)*H*.035-Math.sin(x/W*13)*H*.012);
+  cx.lineTo(W,H);cx.fill();
+}
+function loop(){T+=1/30;paint();if(!still)setTimeout(()=>requestAnimationFrame(loop),66)}
+addEventListener('resize',()=>{size();paint()});
+
+// ---------- burn-in shift + wake lock ----------
+let shift=0;setInterval(()=>{shift=(shift+1)%4;const o=[[0,0],[6,-4],[-5,5],[4,6]][shift];$('#stage').style.transform=`translate(${o[0]}px,${o[1]}px)`},5*60*1000);
+async function wake(){try{await navigator.wakeLock?.request('screen')}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+
+// ---------- settings dialog ----------
+function rowHTML(c,i){return`<div class="row"><input aria-label="Countdown name" data-i="${i}" data-k="l" value="${esc(c.l)}" placeholder="Event"><input aria-label="Countdown date" type="date" data-i="${i}" data-k="d" value="${esc(c.d)}"><button type="button" class="btn ghost" data-del="${i}" aria-label="Remove">✕</button></div>`}
+let draft=[];
+function drawRows(){$('#rows').innerHTML=draft.map(rowHTML).join('')}
+function openDlg(){draft=S.counts.map(c=>({...c}));drawRows();$('#fName').value=S.name;$('#fH').value=S.h;$('#fNote').value=S.note;$('#fCity').value=S.city;$('#fU').value=S.unit;$('#fCalId').value=S.calId;$('#fMsg').textContent='';$('#dlg').classList.add('on');$('#fName').focus()}
+function close(){$('#dlg').classList.remove('on');$('#gear').focus()}
+$('#gear').addEventListener('click',openDlg);
+$('#cancel').addEventListener('click',close);
+$('#rows').addEventListener('input',e=>{const t=e.target;if(t.dataset.i)draft[t.dataset.i][t.dataset.k]=t.value});
+$('#rows').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!==undefined){draft.splice(Number(d),1);drawRows()}});
+$('#addRow').addEventListener('click',()=>{draft.push({l:'',d:''});drawRows();$('#rows').lastElementChild.querySelector('input').focus()});
+$('#f').addEventListener('submit',async e=>{e.preventDefault();
+  const N={...S,name:$('#fName').value.trim(),h:$('#fH').value,note:$('#fNote').value,unit:$('#fU').value,calId:$('#fCalId').value.trim(),counts:draft.filter(c=>c.l&&c.d)};
+  const city=$('#fCity').value.trim();
+  if(city&&city!==S.city){$('#fMsg').textContent='Finding '+city+'…';try{Object.assign(N,await geocode(city))}catch(err){$('#fMsg').textContent='Couldn’t find that city. Try just the city name.';return}}
+  S=N;save();tick();counts();agenda();weather();close()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dlg').classList.contains('on'))close()});
+$('#fs').addEventListener('click',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch(e){}wake()});
+
+// ---------- start ----------
+size();tick();counts();agenda();weather();loop();wake();
+setInterval(tick,1000);
+let lastDay=ymd(new Date());setInterval(()=>{const d=ymd(new Date());if(d!==lastDay){lastDay=d;counts();agenda()}if(still)paint()},60*1000);
+}
+</script>
+</body>
+</html>
