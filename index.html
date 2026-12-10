@@ -4,117 +4,162 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Home board</title>
-<meta name="description" content="A full-screen wall display for a TV, like DAKboard: a large clock and date over a slowly shifting painted sky that follows the time of day, with an agenda from Google Calendar, countdowns to upcoming dates and a short note. Built to leave open in a TV or console browser as an ambient screen, with a settings panel to edit countdowns, the note and the clock format.">
+<meta name="description" content="A full-screen wall display for a TV: clock, weather with sunrise and sunset, Google Calendar agenda, Spotify now playing, a daily Bible verse, countdowns and a note over an animated sky or your own photos.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300;400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@300;400;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: calm, ambient, readable from a couch ten feet away
-   IDEA: a window onto the sky that keeps time — the screen is the view, the info floats on it
-   PICTURE: full-bleed canvas sky whose colours follow the real hour, with drifting light and stars at night
-   COLOUR and TYPE: sky gradients lead; white text with soft shadow; one warm accent #ffc773; Outfit 200 for the huge clock
-   LAYOUT: clock and date bottom-left, agenda right column, countdowns and note along the bottom-right */
-:root{color-scheme:dark;--ink:#fff;--dim:rgba(255,255,255,.72);--acc:#ffc773;--glass:rgba(10,14,30,.28)}
+/* VOICE: calm, ambient, readable from a couch ten feet away, in the Xbox dashboard's voice
+   IDEA: a window onto the sky (or your photos) that keeps time
+   PICTURE: full-bleed animated sky or rotating photos, with glass tiles floating over it
+   COLOUR and TYPE: background leads; white text; warm accent #ffc773; Segoe UI (the Xbox font), Open Sans where Segoe isn't installed
+   LAYOUT: verse top-left, clock and countdowns bottom-left; weather, now playing, calendar, note in the right column */
+:root{color-scheme:dark;--ink:#fff;--dim:rgba(255,255,255,.74);--acc:#ffc773;--glass:rgba(10,14,30,.3);--font:"Segoe UI Variable Display","Segoe UI","Segoe UI Web (West European)","Open Sans",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;background:#0b1026;color:var(--ink);font:300 clamp(14px,1.25vw,26px)/1.35 Outfit,system-ui,sans-serif;text-shadow:0 2px 12px rgba(0,0,0,.35)}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1026;color:var(--ink);font:400 clamp(14px,1.2vw,25px)/1.35 var(--font);text-shadow:0 2px 12px rgba(0,0,0,.35)}
+body.photo{--glass:rgba(8,10,18,.48)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <style>
-#sky{position:fixed;inset:0;width:100%;height:100%;display:block}
-#stage{position:fixed;inset:0;padding:5vh 5vw;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:1fr auto;gap:4vh 4vw;transition:transform 4s ease}
-.panel{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:1.2em;padding:1.1em 1.3em}
-h2{margin:0 0 .6em;font-weight:400;font-size:.8em;color:var(--dim);letter-spacing:.02em}
+#sky,.ph,#scrim{position:fixed;inset:0;width:100%;height:100%}
+#sky{display:block}
+.ph{background:center/cover no-repeat;opacity:0;transition:opacity 2.5s ease}
+.ph.on{opacity:1}
+#scrim{background:linear-gradient(90deg,rgba(0,0,0,.45),rgba(0,0,0,.1) 45%,rgba(0,0,0,.35));opacity:0;transition:opacity 1s}
+body.photo #scrim{opacity:1}
+#stage{position:fixed;inset:0;padding:5vh 4.5vw;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:3vh 3.5vw;transition:transform 4s ease}
+.panel{background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:.45em;padding:1em 1.2em}
+h2{margin:0 0 .55em;font-weight:600;font-size:.72em;color:var(--dim)}
+.muted{color:var(--dim);font-size:.85em}
 </style>
 <canvas id="sky" aria-hidden="true"></canvas>
+<div class="ph" id="ph0" aria-hidden="true"></div><div class="ph" id="ph1" aria-hidden="true"></div>
+<div id="scrim" aria-hidden="true"></div>
 <div id="stage">
 
 <style>
-#time{grid-column:1;grid-row:2;align-self:end}
-#clock{font-weight:200;font-size:clamp(72px,13vw,300px);line-height:.9;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
-#clock small{font-size:.28em;font-weight:300;margin-left:.15em;color:var(--dim);letter-spacing:0}
-#date{font-size:clamp(20px,2.4vw,54px);font-weight:300;margin-top:.15em}
-#greet{color:var(--acc);font-size:clamp(16px,1.5vw,32px);margin-top:.2em}
+#left{display:flex;flex-direction:column;justify-content:space-between;gap:3vh}
+#verse{max-width:32em}
+#vText{font-size:1.15em;font-weight:300;line-height:1.45}
+#vRef{margin-top:.5em;color:var(--acc);font-size:.85em;font-weight:600}
+#clock{font-weight:300;font-size:clamp(72px,12.5vw,290px);line-height:.92;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#clock small{font-size:.26em;font-weight:400;margin-left:.15em;color:var(--dim);letter-spacing:0}
+#date{font-size:clamp(20px,2.3vw,52px);font-weight:300;margin-top:.1em}
+#greet{color:var(--acc);font-size:clamp(16px,1.4vw,30px);font-weight:600;margin-top:.15em}
+#counts{display:flex;flex-wrap:wrap;gap:.6em 2.2em;margin-top:1.2em}
+.cd .n{font-size:2.2em;font-weight:300;line-height:1;font-variant-numeric:tabular-nums}
+.cd .l{color:var(--dim);font-size:.8em}
 </style>
-<section id="time">
-  <div id="clock">--:--</div>
-  <div id="date">&nbsp;</div>
-  <div id="greet">&nbsp;</div>
-  <div class="panel" id="notePanel" style="margin-top:1.2em;max-width:34em"><div id="note"></div></div>
+<section id="left">
+  <div class="panel" id="verse" hidden><h2>Verse of the day</h2><div id="vText"></div><div id="vRef"></div></div>
+  <div>
+    <div id="clock">--:--</div>
+    <div id="date">&nbsp;</div>
+    <div id="greet">&nbsp;</div>
+    <div id="counts"></div>
+  </div>
 </section>
 
 <style>
-#side{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;gap:3vh;justify-content:flex-start}
-#agenda .day{font-size:.78em;color:var(--acc);margin:.8em 0 .3em;font-weight:400}
-#agenda .day:first-of-type{margin-top:0}
-.ev{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:.6em;padding:.28em 0;border-top:1px solid rgba(255,255,255,.12)}
-.ev b{font-weight:400;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}
-.ev span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.muted{color:var(--dim);font-size:.85em}
-#counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(7em,1fr));gap:.8em}
-.cd{text-align:left}
-.cd .n{font-size:2.4em;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
-.cd .l{color:var(--dim);font-size:.8em}
-#note{font-size:1.05em;white-space:pre-wrap}
-#agendaList{max-height:46vh;overflow:hidden}
-</style>
-<style>
+#side{display:flex;flex-direction:column;gap:2.4vh;min-height:0}
 #wx .now{display:flex;align-items:center;gap:.6em}
-#wx .now svg{width:3.6em;height:3.6em;flex:none}
-#wx .tmp{font-size:3.4em;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
+#wx .now svg{width:3.4em;height:3.4em;flex:none}
+#wx .tmp{font-size:3.2em;font-weight:300;line-height:1;font-variant-numeric:tabular-nums}
 #wx .cond{color:var(--dim);font-size:.85em}
-#wx .days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4em;margin-top:.8em;text-align:center}
-#wx .days div{font-size:.8em}
-#wx .days svg{width:2em;height:2em;display:block;margin:.15em auto}
-#wx .days b{font-weight:400}
+#wx .sun{display:flex;gap:1.6em;margin-top:.6em;font-size:.85em;flex-wrap:wrap}
+#wx .sun span{display:inline-flex;align-items:center;gap:.4em;white-space:nowrap}
+#wx .sun svg{width:1.4em;height:1.4em}
+#wx .days{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.4em;margin-top:.7em;text-align:center}
+#wx .days div{font-size:.78em}
+#wx .days svg{width:1.9em;height:1.9em;display:block;margin:.1em auto}
+#wx .days b{font-weight:600}
 #wx .days i{font-style:normal;color:var(--dim)}
-#cal{width:100%;height:30vh;border:0;border-radius:.6em;filter:invert(.92) hue-rotate(180deg);background:#fff}
+#np{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:.9em;align-items:center}
+#np img{width:4.2em;height:4.2em;border-radius:.3em;object-fit:cover;background:rgba(255,255,255,.1)}
+#npT{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#npA{color:var(--dim);font-size:.85em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#npBar{height:4px;background:rgba(255,255,255,.2);border-radius:2px;margin-top:.5em;overflow:hidden}
+#npBar i{display:block;height:100%;width:0;background:#1ed760}
+#np.paused{opacity:.6}
+#agenda{flex:1;display:flex;flex-direction:column;min-height:8em}
+#agendaList{flex:1;display:flex;min-height:0}
+#cal{flex:1;width:100%;border:0;border-radius:.3em;filter:invert(.92) hue-rotate(180deg);background:#fff}
+#note{white-space:pre-wrap}
 </style>
 <aside id="side">
   <div class="panel" id="wx"><h2 id="wxT">Weather</h2><div id="wxB"><div class="muted">Loading weather…</div></div></div>
+  <div class="panel" id="npP" hidden><div id="np"><img id="npI" alt=""><div><h2 style="margin:0 0 .2em" id="npH">Now playing</h2><div id="npT"></div><div id="npA"></div><div id="npBar"><i></i></div></div></div></div>
   <div class="panel" id="agenda"><h2>Coming up</h2><div id="agendaList"><div class="muted">Add your Google Calendar in ⚙</div></div></div>
-  <div class="panel"><h2>Countdowns</h2><div id="counts"></div></div>
+  <div class="panel" id="notePanel"><div id="note"></div></div>
 </aside>
 </div>
 
 <style>
-#gear{position:fixed;top:2vh;left:2vw;width:48px;height:48px;border-radius:50%;border:0;background:rgba(0,0,0,.25);color:#fff;font-size:22px;cursor:pointer;opacity:.25;transition:opacity .3s}
-#gear:hover,#gear:focus-visible{opacity:1;outline:3px solid var(--acc)}
-#fs{left:calc(2vw + 58px)}
-#dlg{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.55);z-index:5}
+.fab{position:fixed;bottom:2vh;width:48px;height:48px;border-radius:50%;border:0;background:rgba(0,0,0,.3);color:#fff;font-size:21px;cursor:pointer;opacity:.25;transition:opacity .3s;z-index:3}
+.fab:hover,.fab:focus-visible{opacity:1;outline:3px solid var(--acc)}
+#dlg{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.6);z-index:5}
 #dlg.on{display:grid}
-#dlg form{background:#141a33;border-radius:16px;padding:24px;width:min(640px,92vw);max-height:90vh;overflow:auto;font-size:16px;text-shadow:none}
-#dlg label{display:block;margin:14px 0 6px;color:var(--dim)}
-#dlg input,#dlg textarea,#dlg select{width:100%;font:16px Outfit,sans-serif;padding:10px 12px;border-radius:10px;border:1px solid #39406a;background:#0c1024;color:#fff}
-#dlg textarea{min-height:90px}
+#dlg form{background:#151a2e;border-radius:10px;padding:24px;width:min(680px,94vw);max-height:92vh;overflow:auto;font:16px/1.4 var(--font);text-shadow:none}
+#dlg h4{margin:22px 0 2px;font-size:17px;color:var(--acc)}
+#dlg label{display:block;margin:12px 0 6px;color:var(--dim)}
+#dlg input,#dlg textarea,#dlg select{width:100%;font:16px var(--font);padding:10px 12px;border-radius:6px;border:1px solid #3a4168;background:#0c1024;color:#fff}
+#dlg input[type=file]{padding:8px}
+#dlg textarea{min-height:80px}
+#dlg code{font-size:14px;background:#0c1024;padding:3px 6px;border-radius:4px;overflow-wrap:anywhere}
 .row{display:grid;grid-template-columns:minmax(0,1fr) 11em 44px;gap:8px;margin-bottom:8px}
-.btn{min-height:44px;padding:0 18px;border-radius:10px;border:0;background:var(--acc);color:#1a1300;font:600 16px Outfit,sans-serif;cursor:pointer}
-.btn.ghost{background:#262d52;color:#fff}
+.btn{min-height:44px;padding:0 18px;border-radius:6px;border:0;background:var(--acc);color:#1a1300;font:600 16px var(--font);cursor:pointer}
+.btn.ghost{background:#272e52;color:#fff}
+.btn.sp{background:#1ed760;color:#04210f}
 .btn:focus-visible,#dlg input:focus-visible,#dlg textarea:focus-visible,#dlg select:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.acts{display:flex;gap:10px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap;position:sticky;bottom:-24px;background:#151a2e;padding:12px 0}
+.inl{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px}
 </style>
-<button id="gear" aria-label="Settings" title="Settings">⚙</button>
-<button id="fs" aria-label="Full screen" title="Full screen" style="position:fixed;top:2vh;width:48px;height:48px;border-radius:50%;border:0;background:rgba(0,0,0,.25);color:#fff;font-size:20px;cursor:pointer;opacity:.25">⛶</button>
+<button class="fab" id="gear" style="left:calc(50% - 53px)" aria-label="Settings" title="Settings">⚙</button>
+<button class="fab" id="fs" style="left:calc(50% + 5px)" aria-label="Full screen" title="Full screen">⛶</button>
 <div id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT">
   <form id="f">
     <h3 id="dlgT" style="margin:0 0 4px;font-weight:600">Board settings</h3>
     <div class="muted">Saved in this browser only, so set them up on the Xbox itself.</div>
-    <label for="fName">Name for the greeting</label>
-    <input id="fName" maxlength="40" placeholder="e.g. Mike">
-    <label for="fCity">Weather city</label>
-    <input id="fCity" maxlength="60" placeholder="e.g. Atlanta">
-    <label for="fU">Temperature</label>
-    <select id="fU"><option value="fahrenheit">°F</option><option value="celsius">°C</option></select>
-    <label for="fCalId">Google Calendar ID (usually your Gmail address)</label>
-    <input id="fCalId" maxlength="120" placeholder="you@gmail.com">
-    <div class="muted" style="margin-top:6px">Your calendar shows only if this browser is signed in to that Google account.</div>
-    <label for="fH">Clock</label>
-    <select id="fH"><option value="12">12-hour</option><option value="24">24-hour</option></select>
-    <label>Countdowns</label>
+
+    <h4>General</h4>
+    <label for="fName">Name for the greeting</label><input id="fName" maxlength="40" placeholder="e.g. Mike">
+    <label for="fH">Clock</label><select id="fH"><option value="12">12-hour</option><option value="24">24-hour</option></select>
+
+    <h4>Background</h4>
+    <label for="fBg">Style</label>
+    <select id="fBg"><option value="sky">Animated sky (default)</option><option value="photos">Random photos</option><option value="custom">My pictures</option></select>
+    <label for="fMins">Change picture every</label>
+    <select id="fMins"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60">Hour</option><option value="1440">Day</option></select>
+    <label for="fUp">Upload pictures from this device</label><input id="fUp" type="file" accept="image/*" multiple>
+    <div class="inl"><span class="muted" id="upMsg"></span><button type="button" class="btn ghost" id="upClr">Remove uploaded pictures</button></div>
+    <label for="fUrls">Or picture links, one per line (https:// links, or files in your GitHub repo like <code>photos/beach.jpg</code>)</label>
+    <textarea id="fUrls" placeholder="https://…/photo.jpg"></textarea>
+
+    <h4>Weather</h4>
+    <label for="fCity">City</label><input id="fCity" maxlength="60" placeholder="e.g. Atlanta">
+    <label for="fU">Temperature</label><select id="fU"><option value="fahrenheit">°F</option><option value="celsius">°C</option></select>
+
+    <h4>Verse of the day</h4>
+    <label for="fTr">Translation</label>
+    <select id="fTr"><option value="kjv">King James Version</option><option value="web">World English Bible</option><option value="off">Hide the verse</option></select>
+
+    <h4>Spotify</h4>
+    <label for="fSp">Spotify Client ID</label><input id="fSp" maxlength="64" placeholder="From developer.spotify.com/dashboard">
+    <div class="muted" style="margin-top:8px">Redirect URI to paste into your Spotify app: <code id="redir"></code></div>
+    <div class="inl"><button type="button" class="btn sp" id="spGo">Connect Spotify</button><button type="button" class="btn ghost" id="spOff">Disconnect</button><span class="muted" id="spMsg"></span></div>
+
+    <h4>Calendar</h4>
+    <label for="fCalId">Google Calendar ID (usually your Gmail address)</label><input id="fCalId" maxlength="120" placeholder="you@gmail.com">
+    <div class="muted" style="margin-top:6px">Your events show only if this browser is signed in to that Google account.</div>
+
+    <h4>Countdowns</h4>
     <div id="rows"></div>
     <button type="button" class="btn ghost" id="addRow">Add countdown</button>
-    <label for="fNote">Note</label>
-    <textarea id="fNote" maxlength="400"></textarea>
+
+    <h4>Note</h4>
+    <label for="fNote" style="margin-top:6px">Shown in the corner; leave empty to hide</label><textarea id="fNote" maxlength="400"></textarea>
+
     <div id="fMsg" class="muted" role="status" style="margin-top:10px"></div>
     <div class="acts"><button type="button" class="btn ghost" id="cancel">Cancel</button><button class="btn">Save</button></div>
   </form>
@@ -127,32 +172,34 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const parseDay=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const pageURL=()=>location.origin+location.pathname.replace(/index\.html$/,'');
+const tfmt=d=>d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',hour12:S.h==='12'});
 
 // ---------- settings ----------
 const yr=new Date().getFullYear();
 const nextXmas=()=>{const n=new Date();let x=new Date(n.getFullYear(),11,25);if(x<new Date(n.getFullYear(),n.getMonth(),n.getDate()))x=new Date(n.getFullYear()+1,11,25);return ymd(x)};
-const DEF={name:'',h:'12',city:'Atlanta, Georgia',lat:33.749,lon:-84.388,unit:'fahrenheit',calId:'',note:'Drink water. Call someone you love.\nSample note: open ⚙ to write your own.',counts:[{l:'Christmas',d:nextXmas()},{l:'New Year',d:(yr+1)+'-01-01'}]};
-let S=DEF;
-try{const r=JSON.parse(localStorage.getItem('homeboard')||'null');if(r)S={...DEF,...r}}catch(e){}
-const save=()=>{try{localStorage.setItem('homeboard',JSON.stringify(S))}catch(e){}};
+const DEF={name:'',h:'12',city:'Atlanta, Georgia',lat:33.749,lon:-84.388,unit:'fahrenheit',calId:'',tr:'kjv',bg:'sky',mins:'15',urls:'',spId:'',
+  note:'Sample note: open ⚙ to write your own.',counts:[{l:'Christmas',d:nextXmas()},{l:'New Year',d:(yr+1)+'-01-01'}]};
+let S={...DEF,...LS.get('homeboard',{})};
+const save=()=>LS.set('homeboard',S);
+let imgs=LS.get('homeboard-imgs',[]);
 
-// ---------- clock ----------
+// ---------- clock + countdowns ----------
 function tick(){
   const n=new Date();let h=n.getHours(),suf='';
   if(S.h==='12'){suf=h<12?'AM':'PM';h=h%12||12}
   $('#clock').innerHTML=(S.h==='12'?h:pad(h))+':'+pad(n.getMinutes())+(suf?'<small>'+suf+'</small>':'');
   $('#date').textContent=n.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
-  const hr=n.getHours(),part=hr<5?'Good night':hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
-  $('#greet').textContent=part+(S.name?', '+S.name:'');
+  const hr=n.getHours();
+  $('#greet').textContent=(hr<5?'Good night':hr<12?'Good morning':hr<17?'Good afternoon':'Good evening')+(S.name?', '+S.name:'');
 }
-
-// ---------- countdowns ----------
 function counts(){
   const t=new Date();t.setHours(0,0,0,0);
   const list=S.counts.filter(c=>c.d&&c.l).map(c=>({...c,n:Math.round((parseDay(c.d)-t)/864e5)})).filter(c=>c.n>=0).sort((a,b)=>a.n-b.n).slice(0,4);
-  $('#counts').innerHTML=list.length?list.map(c=>`<div class="cd"><div class="n">${c.n===0?'Today':c.n}</div><div class="l">${c.n===0?'':c.n===1?'day to ':'days to '}${esc(c.l)}</div></div>`).join(''):'<div class="muted">Add a countdown in ⚙</div>';
+  $('#counts').innerHTML=list.map(c=>`<div class="cd"><div class="n">${c.n===0?'Today':c.n}</div><div class="l">${c.n===0?'':c.n===1?'day to ':'days to '}${esc(c.l)}</div></div>`).join('');
   $('#note').textContent=S.note||'';
-  $('#notePanel').style.display=S.note?'':'none';
+  $('#notePanel').hidden=!S.note;
 }
 
 // ---------- calendar (Google's embeddable agenda) ----------
@@ -161,22 +208,24 @@ function agenda(){
   if(!S.calId){box.innerHTML='<div class="muted">Add your Google Calendar ID in ⚙</div>';return}
   const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
   const src='https://calendar.google.com/calendar/embed?mode=AGENDA&showTitle=0&showNav=0&showPrint=0&showTabs=0&showCalendars=0&showTz=0&showDate=0&bgcolor=%23ffffff&ctz='+encodeURIComponent(tz)+'&src='+encodeURIComponent(S.calId);
-  const f=box.querySelector('iframe');
-  if(f&&f.dataset.src===src){return}
+  const f=box.querySelector('iframe');if(f&&f.dataset.src===src)return;
   box.innerHTML='';const fr=document.createElement('iframe');fr.id='cal';fr.title='Google Calendar agenda';fr.src=src;fr.dataset.src=src;box.appendChild(fr);
 }
 setInterval(()=>{const f=$('#cal');if(f)f.src=f.dataset.src},30*60*1000);
 
-// ---------- weather (Open-Meteo, no key needed) ----------
+// ---------- weather + sunrise/sunset (Open-Meteo) ----------
+const CL='<path d="M16 38h32a11 11 0 0 0 0-22 16 16 0 0 0-30 4 9 9 0 0 0-2 18z" fill="#dfe4f5"/>';
 const ICON={
  sun:'<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="12" fill="#ffc773"/><g stroke="#ffc773" stroke-width="4" stroke-linecap="round"><path d="M32 6v8M32 50v8M6 32h8M50 32h8M13.6 13.6l5.6 5.6M44.8 44.8l5.6 5.6M13.6 50.4l5.6-5.6M44.8 19.2l5.6-5.6"/></g></svg>',
  moon:'<svg viewBox="0 0 64 64"><path d="M40 10a22 22 0 1 0 14 34A18 18 0 0 1 40 10z" fill="#e9e6ff"/></svg>',
  part:'<svg viewBox="0 0 64 64"><circle cx="24" cy="24" r="10" fill="#ffc773"/><path d="M20 50h26a10 10 0 0 0 0-20 14 14 0 0 0-26 4 8 8 0 0 0 0 16z" fill="#f3f5ff"/></svg>',
  cloud:'<svg viewBox="0 0 64 64"><path d="M16 48h32a11 11 0 0 0 0-22 16 16 0 0 0-30 4 9 9 0 0 0-2 18z" fill="#dfe4f5"/></svg>',
  fog:'<svg viewBox="0 0 64 64"><g stroke="#dfe4f5" stroke-width="5" stroke-linecap="round"><path d="M12 24h40M8 34h44M14 44h36"/></g></svg>',
- rain:'<svg viewBox="0 0 64 64"><path d="M16 38h32a11 11 0 0 0 0-22 16 16 0 0 0-30 4 9 9 0 0 0-2 18z" fill="#dfe4f5"/><g stroke="#7fb8ff" stroke-width="4" stroke-linecap="round"><path d="M22 46l-3 8M33 46l-3 8M44 46l-3 8"/></g></svg>',
- snow:'<svg viewBox="0 0 64 64"><path d="M16 38h32a11 11 0 0 0 0-22 16 16 0 0 0-30 4 9 9 0 0 0-2 18z" fill="#dfe4f5"/><g fill="#fff"><circle cx="21" cy="50" r="3"/><circle cx="32" cy="54" r="3"/><circle cx="43" cy="50" r="3"/></g></svg>',
- storm:'<svg viewBox="0 0 64 64"><path d="M16 36h32a11 11 0 0 0 0-22 16 16 0 0 0-30 4 9 9 0 0 0-2 18z" fill="#c9cfe6"/><path d="M34 38l-8 12h7l-4 10 12-15h-7l4-7z" fill="#ffc773"/></svg>'};
+ rain:'<svg viewBox="0 0 64 64">'+CL+'<g stroke="#7fb8ff" stroke-width="4" stroke-linecap="round"><path d="M22 46l-3 8M33 46l-3 8M44 46l-3 8"/></g></svg>',
+ snow:'<svg viewBox="0 0 64 64">'+CL+'<g fill="#fff"><circle cx="21" cy="50" r="3"/><circle cx="32" cy="54" r="3"/><circle cx="43" cy="50" r="3"/></g></svg>',
+ storm:'<svg viewBox="0 0 64 64">'+CL+'<path d="M34 38l-8 12h7l-4 10 12-15h-7l4-7z" fill="#ffc773"/></svg>',
+ rise:'<svg viewBox="0 0 64 64"><path d="M14 44a18 18 0 0 1 36 0z" fill="#ffc773"/><path d="M6 50h52" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M32 6v14M24 13l8-7 8 7" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ set:'<svg viewBox="0 0 64 64"><path d="M14 44a18 18 0 0 1 36 0z" fill="#ff9a5c"/><path d="M6 50h52" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M32 20V6M24 13l8 7 8-7" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'};
 function wmo(c,day){
   if(c===0)return[day?'sun':'moon','Clear'];
   if(c<=2)return[day?'part':'cloud',c===1?'Mostly clear':'Partly cloudy'];
@@ -188,32 +237,131 @@ function wmo(c,day){
   if(c>=95)return['storm','Thunderstorms'];
   return['cloud','—'];
 }
-let wxErr=0;
+let wxFails=0;
 async function weather(){
   try{
     const u=S.unit==='celsius'?'celsius':'fahrenheit';
-    const url=`https://api.open-meteo.com/v1/forecast?latitude=${S.lat}&longitude=${S.lon}&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&temperature_unit=${u}&wind_speed_unit=${u==='celsius'?'kmh':'mph'}&timezone=auto&forecast_days=5`;
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${S.lat}&longitude=${S.lon}&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&temperature_unit=${u}&wind_speed_unit=${u==='celsius'?'kmh':'mph'}&timezone=auto&forecast_days=5`;
     const r=await fetch(url);if(!r.ok)throw new Error(r.status);
     const j=await r.json(),c=j.current,d=j.daily,[ic,label]=wmo(c.weather_code,c.is_day);
     $('#wxT').textContent='Weather · '+S.city;
-    const days=d.time.map((t,i)=>{const dt=parseDay(t),[di]=wmo(d.weather_code[i],1);
-      return`<div><b>${i===0?'Today':esc(dt.toLocaleDateString(undefined,{weekday:'short'}))}</b>${ICON[di]}${Math.round(d.temperature_2m_max[i])}° <i>${Math.round(d.temperature_2m_min[i])}°</i><br><i>${d.precipitation_probability_max[i]??0}% rain</i></div>`}).join('');
-    $('#wxB').innerHTML=`<div class="now">${ICON[ic]}<div><div class="tmp">${Math.round(c.temperature_2m)}°</div><div class="cond">${label} · feels ${Math.round(c.apparent_temperature)}° · wind ${Math.round(c.wind_speed_10m)} ${u==='celsius'?'km/h':'mph'}</div></div></div><div class="days">${days}</div>`;
-    wxErr=0;
-  }catch(e){wxErr++;if(wxErr>2||!$('#wxB .now'))$('#wxB').innerHTML='<div class="muted">Weather unavailable right now. Retrying…</div>'}
+    const days=d.time.map((t,i)=>{const [di]=wmo(d.weather_code[i],1);
+      return`<div><b>${i===0?'Today':esc(parseDay(t).toLocaleDateString(undefined,{weekday:'short'}))}</b>${ICON[di]}${Math.round(d.temperature_2m_max[i])}° <i>${Math.round(d.temperature_2m_min[i])}°</i><br><i>${Number(d.precipitation_probability_max[i])||0}% rain</i></div>`}).join('');
+    const sr=new Date(d.sunrise[0]),ss=new Date(d.sunset[0]);
+    $('#wxB').innerHTML=`<div class="now">${ICON[ic]}<div><div class="tmp">${Math.round(c.temperature_2m)}°</div><div class="cond">${label} · feels ${Math.round(c.apparent_temperature)}° · wind ${Math.round(c.wind_speed_10m)} ${u==='celsius'?'km/h':'mph'}</div></div></div>
+      <div class="sun"><span>${ICON.rise}Sunrise ${esc(tfmt(sr))}</span><span>${ICON.set}Sunset ${esc(tfmt(ss))}</span></div><div class="days">${days}</div>`;
+    wxFails=0;
+  }catch(e){if(++wxFails>2||!$('#wxB .now'))$('#wxB').innerHTML='<div class="muted">Weather unavailable right now. Retrying…</div>'}
 }
 async function geocode(name){
   const r=await fetch('https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name='+encodeURIComponent(name.split(',')[0].trim()));
-  const j=await r.json();const g=j.results&&j.results[0];if(!g)throw new Error('notfound');
-  return{lat:g.latitude,lon:g.longitude,city:g.name+(g.admin1&&g.country_code==='US'?', '+g.admin1:'')};
+  const j=await r.json(),g=j.results&&j.results[0];if(!g)throw new Error('notfound');
+  return{lat:g.latitude,lon:g.longitude,city:g.name+(g.admin1?', '+g.admin1:'')};
 }
 setInterval(weather,15*60*1000);
+
+// ---------- verse of the day (bible-api.com) ----------
+const REFS=['John 3:16','Psalms 23:1','Proverbs 3:5-6','Philippians 4:13','Jeremiah 29:11','Romans 8:28','Isaiah 40:31','Joshua 1:9','Matthew 11:28','Psalms 46:10','2 Corinthians 5:17','Galatians 2:20','Romans 12:2','Hebrews 11:1','Psalms 119:105','Matthew 6:33','Philippians 4:6-7','Isaiah 41:10','Lamentations 3:22-23','Psalms 37:4','Romans 15:13','Ephesians 2:8-9','2 Timothy 1:7','James 1:5','1 Peter 5:7','Psalms 27:1','Micah 6:8','Colossians 3:23','Matthew 5:16','John 14:6','John 16:33','Romans 5:8','Psalms 34:8','Psalms 121:1-2','Proverbs 16:3','Isaiah 26:3','Zephaniah 3:17','Deuteronomy 31:6','Psalms 118:24','1 John 4:19','John 15:5','Galatians 5:22-23','Ephesians 4:32','Hebrews 12:1','Psalms 90:12','Proverbs 27:17','Matthew 22:37-39','Romans 12:12','2 Corinthians 12:9','Psalms 16:11','Psalms 139:14','Isaiah 43:2','John 1:5','Colossians 3:15','1 Thessalonians 5:16-18','James 1:17','Psalms 19:14','Proverbs 18:10','Nehemiah 8:10','Psalms 30:5','Matthew 7:7','Hebrews 13:8','Psalms 103:2','Philippians 1:6','Romans 8:38-39','1 Corinthians 16:14','Psalms 145:18','John 8:12','Isaiah 9:6','Luke 2:10-11','Psalms 62:1','Matthew 28:20','Ecclesiastes 3:1','Psalms 55:22','Proverbs 4:23','2 Chronicles 7:14','John 13:34','Ephesians 3:20','Hebrews 4:16','1 Corinthians 13:4-5'];
+async function verse(){
+  const box=$('#verse');
+  if(S.tr==='off'){box.hidden=true;return}
+  const day=ymd(new Date()),idx=Math.floor(parseDay(day).getTime()/864e5)%REFS.length,ref=REFS[idx],key='homeboard-verse';
+  let v=LS.get(key,null);
+  if(!v||v.day!==day||v.tr!==S.tr){
+    try{
+      const r=await fetch('https://bible-api.com/'+encodeURIComponent(ref)+'?translation='+S.tr);if(!r.ok)throw new Error(r.status);
+      const j=await r.json();
+      v={day,tr:S.tr,text:String(j.text||'').replace(/\s+/g,' ').trim(),ref:(j.reference||ref)+' · '+(S.tr==='kjv'?'KJV':'WEB')};LS.set(key,v);
+    }catch(e){v=v&&v.text?v:null}
+  }
+  if(!v){box.hidden=true;setTimeout(verse,10*60*1000);return}
+  $('#vText').textContent=v.text;$('#vRef').textContent=v.ref;box.hidden=false;
+}
+
+// ---------- Spotify now playing (PKCE, no server) ----------
+let sp=LS.get('homeboard-sp',null),spNow=null,spAt=0,spMsg='';
+const spSave=()=>sp?LS.set('homeboard-sp',sp):LS.del('homeboard-sp');
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function spConnect(){
+  if(!S.spId){$('#spMsg').textContent='Paste your Client ID first.';return}
+  const v=b64u(crypto.getRandomValues(new Uint8Array(48)));
+  const ch=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v)));
+  LS.set('homeboard-spv',v);
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({response_type:'code',client_id:S.spId,scope:'user-read-currently-playing user-read-playback-state',code_challenge_method:'S256',code_challenge:ch,redirect_uri:pageURL()});
+}
+async function spToken(body){
+  const r=await fetch('https://accounts.spotify.com/api/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:S.spId,...body})});
+  if(!r.ok)throw new Error('token '+r.status);
+  const j=await r.json();
+  sp={at:j.access_token,rt:j.refresh_token||(sp&&sp.rt),exp:Date.now()+(Number(j.expires_in)-60)*1000};spSave();
+}
+async function spReturn(){
+  const p=new URLSearchParams(location.search);
+  if(!p.has('code')&&!p.has('error'))return;
+  history.replaceState(null,'',pageURL());
+  if(p.has('error')){spMsg='Spotify sign-in was cancelled.';return}
+  const v=LS.get('homeboard-spv',null);LS.del('homeboard-spv');
+  try{await spToken({grant_type:'authorization_code',code:p.get('code'),redirect_uri:pageURL(),code_verifier:v})}catch(e){spMsg='Spotify sign-in failed. Check the Client ID and Redirect URI.'}
+}
+async function spAuth(){
+  if(!sp||!S.spId)return null;
+  if(Date.now()>sp.exp){try{await spToken({grant_type:'refresh_token',refresh_token:sp.rt})}catch(e){sp=null;spSave();spMsg='Spotify disconnected. Connect again in ⚙.';return null}}
+  return sp.at;
+}
+async function spPoll(){
+  let wait=5000;
+  try{
+    const t=await spAuth();
+    if(t){
+      const r=await fetch('https://api.spotify.com/v1/me/player/currently-playing?additional_types=track,episode',{headers:{Authorization:'Bearer '+t}});
+      if(r.status===204)spNow=null;
+      else if(r.status===401){sp.exp=0;spSave();wait=1000}
+      else if(r.status===429)wait=30000;
+      else if(r.ok){
+        const j=await r.json(),it=j&&j.item;
+        spNow=it?{t:it.name,a:(it.artists||[]).map(x=>x.name).join(', ')||(it.show&&it.show.name)||'',img:((it.album&&it.album.images)||it.images||[])[1]||((it.album&&it.album.images)||it.images||[])[0],dur:it.duration_ms||1,prog:j.progress_ms||0,play:!!j.is_playing}:null;spAt=Date.now();
+      }
+    }else spNow=null;
+  }catch(e){wait=15000}
+  spRender();setTimeout(spPoll,document.hidden?30000:wait);
+}
+function spRender(){
+  const P=$('#npP');
+  if(!spNow){P.hidden=true;return}
+  P.hidden=false;$('#np').classList.toggle('paused',!spNow.play);
+  $('#npH').textContent=spNow.play?'Now playing':'Paused';
+  $('#npT').textContent=spNow.t;$('#npA').textContent=spNow.a;
+  const u=spNow.img&&spNow.img.url;if(u&&/^https:\/\//.test(u)&&$('#npI').src!==u)$('#npI').src=u;
+  spBar();
+}
+function spBar(){if(!spNow)return;const p=Math.min(1,(spNow.prog+(spNow.play?Date.now()-spAt:0))/spNow.dur);$('#npBar i').style.width=(p*100).toFixed(2)+'%'}
+setInterval(spBar,1000);
+
+// ---------- background: sky, random photos, or your pictures ----------
+let skyOn=true,cur='',layer=0;
+function bgList(){
+  const urls=(S.urls||'').split(/\s+/).filter(u=>/^https:\/\//i.test(u)||/^[\w\-./ ]+\.(jpe?g|png|webp|gif)$/i.test(u));
+  return [...imgs,...urls];
+}
+function bgTick(){
+  const slot=Math.floor(Date.now()/(Number(S.mins)*60000));let src='';
+  if(S.bg==='photos')src='https://picsum.photos/seed/homeboard'+slot+'/1920/1080';
+  else if(S.bg==='custom'){const L=bgList();if(L.length)src=L[slot%L.length]}
+  if(!src){skyOn=true;document.body.classList.remove('photo');$('#sky').style.display='';document.querySelectorAll('.ph').forEach(p=>p.classList.remove('on'));cur='';return}
+  if(src===cur)return;cur=src;
+  const im=new Image();
+  im.onload=()=>{if(cur!==src)return;layer^=1;const on=$('#ph'+layer),off=$('#ph'+(layer^1));on.style.backgroundImage='url("'+src.replace(/"/g,'%22')+'")';on.classList.add('on');off.classList.remove('on');document.body.classList.add('photo');skyOn=false;setTimeout(()=>{if(!skyOn)$('#sky').style.display='none'},2600)};
+  im.onerror=()=>{if(cur===src&&S.bg==='custom'&&bgList().length>1){cur='';}};
+  im.src=src;
+}
+setInterval(bgTick,60*1000);
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,1920/im.width,1080/im.height*1.5),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.78))};im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
+function upInfo(){$('#upMsg').textContent=imgs.length?imgs.length+' uploaded picture'+(imgs.length>1?'s':'')+' saved':'No uploaded pictures';$('#upClr').hidden=!imgs.length}
 
 // ---------- sky ----------
 const cv=$('#sky'),cx=cv.getContext('2d');
 const stars=Array.from({length:160},()=>({x:Math.random(),y:Math.random()*.7,r:Math.random()*1.4+.3,p:Math.random()*6}));
 const blobs=Array.from({length:4},(_,i)=>({x:Math.random(),y:.2+Math.random()*.5,s:.002+Math.random()*.004,ph:i*1.7}));
-// palettes by hour: [top, middle, bottom, glow]
 const P=[[0,'#050818','#0b1433','#1a1f4a','#3a3f8f'],[5,'#141a44','#4a3d78','#e0897a','#ffb38a'],[7,'#3d6fb3','#86b6e0','#f3d1a8','#fff0c8'],[11,'#2f6fc0','#6fa8e3','#bcd9f2','#ffffff'],[16,'#3a68ad','#8aa9d6','#f2c58f','#ffe2a8'],[18.5,'#2a2d6b','#a3507a','#ff9a5c','#ffcf7a'],[20,'#0e1236','#262a63','#4d3b70','#7a6bc0'],[24,'#050818','#0b1433','#1a1f4a','#3a3f8f']];
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const mix=(a,b,t)=>{const A=hex(a),B=hex(b);return'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')'};
@@ -231,42 +379,60 @@ function paint(){
   for(const o of blobs){const x=(o.x+Math.sin(T*o.s+o.ph)*.15)*W,y=(o.y+Math.cos(T*o.s*.8+o.ph)*.08)*H,r=W*.38;
     const rg=cx.createRadialGradient(x,y,0,x,y,r);rg.addColorStop(0,g);rg.addColorStop(1,'rgba(0,0,0,0)');cx.globalAlpha=.13;cx.fillStyle=rg;cx.fillRect(0,0,W,H)}
   cx.globalAlpha=1;cx.globalCompositeOperation='source-over';
-  // horizon hills
   cx.fillStyle='rgba(0,0,0,.22)';cx.beginPath();cx.moveTo(0,H);
   for(let x=0;x<=W;x+=W/60)cx.lineTo(x,H*.86-Math.sin(x/W*5+1)*H*.035-Math.sin(x/W*13)*H*.012);
   cx.lineTo(W,H);cx.fill();
 }
-function loop(){T+=1/30;paint();if(!still)setTimeout(()=>requestAnimationFrame(loop),66)}
+function loop(){T+=1/30;if(skyOn)paint();if(!still)setTimeout(()=>requestAnimationFrame(loop),66)}
 addEventListener('resize',()=>{size();paint()});
 
-// ---------- burn-in shift + wake lock ----------
+// ---------- burn-in shift + keep screen awake ----------
 let shift=0;setInterval(()=>{shift=(shift+1)%4;const o=[[0,0],[6,-4],[-5,5],[4,6]][shift];$('#stage').style.transform=`translate(${o[0]}px,${o[1]}px)`},5*60*1000);
 async function wake(){try{await navigator.wakeLock?.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
 
 // ---------- settings dialog ----------
-function rowHTML(c,i){return`<div class="row"><input aria-label="Countdown name" data-i="${i}" data-k="l" value="${esc(c.l)}" placeholder="Event"><input aria-label="Countdown date" type="date" data-i="${i}" data-k="d" value="${esc(c.d)}"><button type="button" class="btn ghost" data-del="${i}" aria-label="Remove">✕</button></div>`}
 let draft=[];
-function drawRows(){$('#rows').innerHTML=draft.map(rowHTML).join('')}
-function openDlg(){draft=S.counts.map(c=>({...c}));drawRows();$('#fName').value=S.name;$('#fH').value=S.h;$('#fNote').value=S.note;$('#fCity').value=S.city;$('#fU').value=S.unit;$('#fCalId').value=S.calId;$('#fMsg').textContent='';$('#dlg').classList.add('on');$('#fName').focus()}
+const rowHTML=(c,i)=>`<div class="row"><input aria-label="Countdown name" data-i="${i}" data-k="l" value="${esc(c.l)}" placeholder="Event"><input aria-label="Countdown date" type="date" data-i="${i}" data-k="d" value="${esc(c.d)}"><button type="button" class="btn ghost" data-del="${i}" aria-label="Remove">✕</button></div>`;
+const drawRows=()=>{$('#rows').innerHTML=draft.map(rowHTML).join('')};
+function spStatus(){$('#spMsg').textContent=spMsg||(sp?'Connected':'Not connected');$('#spOff').hidden=!sp}
+function openDlg(){
+  draft=S.counts.map(c=>({...c}));drawRows();
+  const F={fName:S.name,fH:S.h,fBg:S.bg,fMins:S.mins,fUrls:S.urls,fCity:S.city,fU:S.unit,fTr:S.tr,fSp:S.spId,fCalId:S.calId,fNote:S.note};
+  for(const k in F)$('#'+k).value=F[k];
+  $('#redir').textContent=pageURL();$('#fMsg').textContent='';upInfo();spStatus();
+  $('#dlg').classList.add('on');$('#fName').focus();
+}
 function close(){$('#dlg').classList.remove('on');$('#gear').focus()}
 $('#gear').addEventListener('click',openDlg);
 $('#cancel').addEventListener('click',close);
 $('#rows').addEventListener('input',e=>{const t=e.target;if(t.dataset.i)draft[t.dataset.i][t.dataset.k]=t.value});
 $('#rows').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!==undefined){draft.splice(Number(d),1);drawRows()}});
 $('#addRow').addEventListener('click',()=>{draft.push({l:'',d:''});drawRows();$('#rows').lastElementChild.querySelector('input').focus()});
-$('#f').addEventListener('submit',async e=>{e.preventDefault();
-  const N={...S,name:$('#fName').value.trim(),h:$('#fH').value,note:$('#fNote').value,unit:$('#fU').value,calId:$('#fCalId').value.trim(),counts:draft.filter(c=>c.l&&c.d)};
+$('#fUp').addEventListener('change',async e=>{
+  const files=[...e.target.files];$('#upMsg').textContent='Adding '+files.length+'…';
+  for(const f of files){try{const d=await shrink(f);imgs.push(d);if(!LS.set('homeboard-imgs',imgs)){imgs.pop();LS.set('homeboard-imgs',imgs);$('#fMsg').textContent='Browser storage is full, so some pictures weren’t saved. Use picture links for more.';break}}catch(err){}}
+  e.target.value='';upInfo();$('#fBg').value='custom';
+});
+$('#upClr').addEventListener('click',()=>{imgs=[];LS.del('homeboard-imgs');upInfo()});
+$('#spGo').addEventListener('click',()=>{S.spId=$('#fSp').value.trim();save();spConnect()});
+$('#spOff').addEventListener('click',()=>{sp=null;spSave();spNow=null;spMsg='';spRender();spStatus()});
+$('#f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const N={...S,name:$('#fName').value.trim(),h:$('#fH').value,bg:$('#fBg').value,mins:$('#fMins').value,urls:$('#fUrls').value.trim(),unit:$('#fU').value,tr:$('#fTr').value,spId:$('#fSp').value.trim(),calId:$('#fCalId').value.trim(),note:$('#fNote').value,counts:draft.filter(c=>c.l&&c.d)};
   const city=$('#fCity').value.trim();
   if(city&&city!==S.city){$('#fMsg').textContent='Finding '+city+'…';try{Object.assign(N,await geocode(city))}catch(err){$('#fMsg').textContent='Couldn’t find that city. Try just the city name.';return}}
-  S=N;save();tick();counts();agenda();weather();close()});
+  if(N.bg==='custom'&&!imgs.length&&!N.urls){$('#fMsg').textContent='Add at least one picture or link, or pick another background style.';return}
+  S=N;save();cur='';tick();counts();agenda();weather();verse();bgTick();close();
+});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dlg').classList.contains('on'))close()});
 $('#fs').addEventListener('click',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch(e){}wake()});
 
 // ---------- start ----------
-size();tick();counts();agenda();weather();loop();wake();
+size();tick();counts();agenda();weather();verse();bgTick();loop();wake();
+spReturn().then(()=>{spPoll();if(spMsg)openDlg()});
 setInterval(tick,1000);
-let lastDay=ymd(new Date());setInterval(()=>{const d=ymd(new Date());if(d!==lastDay){lastDay=d;counts();agenda()}if(still)paint()},60*1000);
+let lastDay=ymd(new Date());setInterval(()=>{const d=ymd(new Date());if(d!==lastDay){lastDay=d;counts();agenda();verse();weather()}if(still&&skyOn)paint()},60*1000);
 }
 </script>
 </body>
