@@ -155,7 +155,8 @@ h2{margin:0 0 .55em;font-weight:600;font-size:.72em;color:var(--dim)}
 
     <h4>Background</h4>
     <label for="fBg">Style</label>
-    <select id="fBg"><option value="sky">Animated sky (default)</option><option value="photos">Random photos</option><option value="custom">My pictures</option></select>
+    <select id="fBg"><option value="sky">Animated sky (default)</option><option value="photos">Random photos</option><option value="github">Photos folder in my GitHub repo</option><option value="custom">My pictures (uploads and links)</option></select>
+    <div class="muted" style="margin-top:6px" id="ghMsg">Put pictures in a folder named <code>photos</code> in your homeboard repository.</div>
     <label for="fMins">Change picture every</label>
     <select id="fMins"><option value="5">5 minutes</option><option value="15">15 minutes</option><option value="60">Hour</option><option value="1440">Day</option></select>
     <label for="fUp">Upload pictures from this device</label><input id="fUp" type="file" accept="image/*" multiple>
@@ -169,7 +170,9 @@ h2{margin:0 0 .55em;font-weight:600;font-size:.72em;color:var(--dim)}
 
     <h4>Verse of the day</h4>
     <label for="fTr">Translation</label>
-    <select id="fTr"><option value="kjv">King James Version</option><option value="web">World English Bible</option><option value="off">Hide the verse</option></select>
+    <select id="fTr"><option value="niv">NIV (needs YouVersion key)</option><option value="nlt">NLT (needs YouVersion key)</option><option value="esv">ESV (needs YouVersion key)</option><option value="nkjv">NKJV (needs YouVersion key)</option><option value="csb">CSB (needs YouVersion key)</option><option value="kjv">King James Version</option><option value="web">World English Bible</option><option value="off">Hide the verse</option></select>
+    <label for="fYv">YouVersion app key (free, from platform.youversion.com)</label><input id="fYv" maxlength="120" autocomplete="off" placeholder="Needed for NIV, NLT, ESV, NKJV, CSB">
+    <div class="muted" style="margin-top:6px">With a key, the board shows the YouVersion (Bible App) verse of the day.</div>
 
     <h4>Spotify</h4>
     <label for="fSp">Spotify Client ID</label><input id="fSp" maxlength="64" placeholder="From developer.spotify.com/dashboard">
@@ -210,7 +213,7 @@ const tfmt=d=>d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',ho
 // ---------- settings ----------
 const yr=new Date().getFullYear();
 const nextXmas=()=>{const n=new Date();let x=new Date(n.getFullYear(),11,25);if(x<new Date(n.getFullYear(),n.getMonth(),n.getDate()))x=new Date(n.getFullYear()+1,11,25);return ymd(x)};
-const DEF={name:'',h:'12',city:'Atlanta, Georgia',lat:33.749,lon:-84.388,unit:'fahrenheit',calId:'',tr:'kjv',ik:'',font:'xbox',cfont:'same',cw:'300',scale:'1',cscale:'1',bg:'sky',mins:'15',urls:'',spId:'',
+const DEF={name:'',h:'12',city:'Atlanta, Georgia',lat:33.749,lon:-84.388,unit:'fahrenheit',calId:'',tr:'kjv',yv:'',ik:'',font:'xbox',cfont:'same',cw:'300',scale:'1',cscale:'1',bg:'sky',mins:'15',urls:'',spId:'',
   note:'Sample note: open ⚙ to write your own.',counts:[{l:'Christmas',d:nextXmas()},{l:'New Year',d:(yr+1)+'-01-01'}]};
 let S={...DEF,...LS.get('homeboard',{})};
 const save=()=>LS.set('homeboard',S);
@@ -293,19 +296,38 @@ setInterval(weather,15*60*1000);
 
 // ---------- verse of the day (bible-api.com) ----------
 const REFS=['John 3:16','Psalms 23:1','Proverbs 3:5-6','Philippians 4:13','Jeremiah 29:11','Romans 8:28','Isaiah 40:31','Joshua 1:9','Matthew 11:28','Psalms 46:10','2 Corinthians 5:17','Galatians 2:20','Romans 12:2','Hebrews 11:1','Psalms 119:105','Matthew 6:33','Philippians 4:6-7','Isaiah 41:10','Lamentations 3:22-23','Psalms 37:4','Romans 15:13','Ephesians 2:8-9','2 Timothy 1:7','James 1:5','1 Peter 5:7','Psalms 27:1','Micah 6:8','Colossians 3:23','Matthew 5:16','John 14:6','John 16:33','Romans 5:8','Psalms 34:8','Psalms 121:1-2','Proverbs 16:3','Isaiah 26:3','Zephaniah 3:17','Deuteronomy 31:6','Psalms 118:24','1 John 4:19','John 15:5','Galatians 5:22-23','Ephesians 4:32','Hebrews 12:1','Psalms 90:12','Proverbs 27:17','Matthew 22:37-39','Romans 12:12','2 Corinthians 12:9','Psalms 16:11','Psalms 139:14','Isaiah 43:2','John 1:5','Colossians 3:15','1 Thessalonians 5:16-18','James 1:17','Psalms 19:14','Proverbs 18:10','Nehemiah 8:10','Psalms 30:5','Matthew 7:7','Hebrews 13:8','Psalms 103:2','Philippians 1:6','Romans 8:38-39','1 Corinthians 16:14','Psalms 145:18','John 8:12','Isaiah 9:6','Luke 2:10-11','Psalms 62:1','Matthew 28:20','Ecclesiastes 3:1','Psalms 55:22','Proverbs 4:23','2 Chronicles 7:14','John 13:34','Ephesians 3:20','Hebrews 4:16','1 Corinthians 13:4-5'];
+const YV={niv:[111,'NIV'],nlt:[116,'NLT'],esv:[59,'ESV'],nkjv:[114,'NKJV'],csb:[1713,'CSB']};
+async function yvGet(p){const r=await fetch('https://api.youversion.com/v1/'+p,{headers:{'X-YVP-App-Key':S.yv}});if(!r.ok)throw new Error(String(r.status));return r.json()}
+const plain=h=>new DOMParser().parseFromString(String(h||''),'text/html').body.textContent.replace(/\s+/g,' ').trim();
 async function verse(){
   const box=$('#verse');
   if(S.tr==='off'){box.hidden=true;return}
-  const day=ymd(new Date()),idx=Math.floor(parseDay(day).getTime()/864e5)%REFS.length,ref=REFS[idx],key='homeboard-verse';
-  let v=LS.get(key,null);
+  const day=ymd(new Date()),key='homeboard-verse';
+  let v=LS.get(key,null),note='';
   if(!v||v.day!==day||v.tr!==S.tr){
     try{
-      const r=await fetch('https://bible-api.com/'+encodeURIComponent(ref)+'?translation='+S.tr);if(!r.ok)throw new Error(r.status);
-      const j=await r.json();
-      v={day,tr:S.tr,text:String(j.text||'').replace(/\s+/g,' ').trim(),ref:(j.reference||ref)+' · '+(S.tr==='kjv'?'KJV':'WEB')};LS.set(key,v);
-    }catch(e){v=v&&v.text?v:null}
+      if(YV[S.tr]){
+        if(!S.yv)throw new Error('nokey');
+        const d0=parseDay(day),doy=Math.round((d0-new Date(d0.getFullYear(),0,1))/864e5)+1;
+        const vd=await yvGet('verse_of_the_days/'+doy);
+        const p=await yvGet('bibles/'+YV[S.tr][0]+'/passages/'+encodeURIComponent(vd.passage_id)+'?format=text');
+        v={day,tr:S.tr,text:plain(p.content),ref:(p.reference||vd.passage_id)+' · '+YV[S.tr][1]};
+      }else{
+        const ref=REFS[Math.floor(parseDay(day).getTime()/864e5)%REFS.length];
+        const r=await fetch('https://bible-api.com/'+encodeURIComponent(ref)+'?translation='+S.tr);if(!r.ok)throw new Error(String(r.status));
+        const j=await r.json();
+        v={day,tr:S.tr,text:String(j.text||'').replace(/\s+/g,' ').trim(),ref:(j.reference||ref)+' · '+(S.tr==='kjv'?'KJV':'WEB')};
+      }
+      if(v.text)LS.set(key,v);else v=null;
+    }catch(e){
+      v=null;
+      if(YV[S.tr])note=e.message==='nokey'?'Add your free YouVersion app key in ⚙ to show the '+YV[S.tr][1]+'.':(e.message==='401'||e.message==='403')?'YouVersion turned down the key, or the '+YV[S.tr][1]+' isn’t enabled for it. Check ⚙.':'';
+    }
   }
-  if(!v){box.hidden=true;setTimeout(verse,10*60*1000);return}
+  if(!v){
+    if(note){$('#vText').textContent=note;$('#vRef').textContent='';box.hidden=false}else box.hidden=true;
+    setTimeout(verse,10*60*1000);return;
+  }
   $('#vText').textContent=v.text;$('#vRef').textContent=v.ref;box.hidden=false;
 }
 
@@ -425,10 +447,32 @@ function bgList(){
   const urls=(S.urls||'').split(/\s+/).filter(u=>/^https:\/\//i.test(u)||/^[\w\-./ ]+\.(jpe?g|png|webp|gif)$/i.test(u));
   return [...imgs,...urls];
 }
+let gh=LS.get('homeboard-gh',{at:0,list:[]});
+function ghRepo(){
+  if(!/\.github\.io$/i.test(location.hostname))return null;
+  const owner=location.hostname.split('.')[0],seg=location.pathname.split('/').filter(Boolean)[0];
+  return{owner,repo:seg&&!/\.html$/i.test(seg)?seg:owner+'.github.io',base:seg&&!/\.html$/i.test(seg)?'/'+seg+'/':'/'};
+}
+async function ghLoad(force){
+  if(S.bg!=='github')return;
+  const R=ghRepo();
+  if(!R){gh={at:0,list:[],err:'This only works on your github.io site.'};return}
+  if(!force&&Date.now()-gh.at<6*3600*1000&&gh.list.length)return;
+  try{
+    const r=await fetch(`https://api.github.com/repos/${R.owner}/${R.repo}/contents/photos`);
+    if(r.status===404){gh={at:Date.now(),list:[],err:'No photos folder found yet.'}}
+    else{if(!r.ok)throw new Error(r.status);const j=await r.json();
+      gh={at:Date.now(),list:(Array.isArray(j)?j:[]).filter(f=>f.type==='file'&&/\.(jpe?g|png|webp|gif)$/i.test(f.name)).map(f=>R.base+'photos/'+encodeURIComponent(f.name)).sort()}}
+    LS.set('homeboard-gh',gh);
+  }catch(e){}
+  bgTick();
+}
+setInterval(()=>ghLoad(false),60*60*1000);
 function bgTick(){
   const slot=Math.floor(Date.now()/(Number(S.mins)*60000));let src='';
   if(S.bg==='photos')src='https://picsum.photos/seed/homeboard'+slot+'/1920/1080';
   else if(S.bg==='custom'){const L=bgList();if(L.length)src=L[slot%L.length]}
+  else if(S.bg==='github'&&gh.list.length)src=gh.list[slot%gh.list.length];
   if(!src){skyOn=true;document.body.classList.remove('photo');$('#sky').style.display='';document.querySelectorAll('.ph').forEach(p=>p.classList.remove('on'));cur='';return}
   if(src===cur)return;cur=src;
   const im=new Image();
@@ -513,9 +557,9 @@ const drawRows=()=>{$('#rows').innerHTML=draft.map(rowHTML).join('')};
 function spStatus(){$('#spMsg').textContent=spMsg||(sp?'Connected':'Not connected');$('#spOff').hidden=!sp}
 function openDlg(){
   draft=S.counts.map(c=>({...c}));drawRows();
-  const F={fName:S.name,fH:S.h,fBg:S.bg,fMins:S.mins,fUrls:S.urls,fCity:S.city,fU:S.unit,fTr:S.tr,fIk:S.ik,fFont:S.font,fCFont:S.cfont,fCw:S.cw,fScale:S.scale,fCScale:S.cscale,fSp:S.spId,fCalId:S.calId,fNote:S.note};
+  const F={fName:S.name,fH:S.h,fBg:S.bg,fMins:S.mins,fUrls:S.urls,fCity:S.city,fU:S.unit,fTr:S.tr,fYv:S.yv,fIk:S.ik,fFont:S.font,fCFont:S.cfont,fCw:S.cw,fScale:S.scale,fCScale:S.cscale,fSp:S.spId,fCalId:S.calId,fNote:S.note};
   for(const k in F)$('#'+k).value=F[k];
-  $('#redir').textContent=pageURL();prev();$('#fMsg').textContent='';upInfo();spStatus();
+  $('#redir').textContent=pageURL();prev();$('#ghMsg').innerHTML='Put pictures in a folder named <code>photos</code> in your homeboard repository.'+(gh.list.length?' '+gh.list.length+' found.':gh.err?' '+esc(gh.err):'');$('#fMsg').textContent='';upInfo();spStatus();
   $('#dlg').classList.add('on');$('#fName').focus();
 }
 function close(){$('#dlg').classList.remove('on');$('#gear').focus()}
@@ -534,17 +578,17 @@ $('#spGo').addEventListener('click',()=>{S.spId=$('#fSp').value.trim();save();sp
 $('#spOff').addEventListener('click',()=>{sp=null;spSave();spNow=null;spMsg='';spRender();spStatus()});
 $('#f').addEventListener('submit',async e=>{
   e.preventDefault();
-  const N={...S,name:$('#fName').value.trim(),h:$('#fH').value,bg:$('#fBg').value,mins:$('#fMins').value,urls:$('#fUrls').value.trim(),unit:$('#fU').value,tr:$('#fTr').value,font:$('#fFont').value,cfont:$('#fCFont').value,cw:$('#fCw').value,scale:$('#fScale').value,cscale:$('#fCScale').value,ik:$('#fIk').value.trim(),spId:$('#fSp').value.trim(),calId:$('#fCalId').value.trim(),note:$('#fNote').value,counts:draft.filter(c=>c.l&&c.d)};
+  const N={...S,name:$('#fName').value.trim(),h:$('#fH').value,bg:$('#fBg').value,mins:$('#fMins').value,urls:$('#fUrls').value.trim(),unit:$('#fU').value,tr:$('#fTr').value,yv:$('#fYv').value.trim(),font:$('#fFont').value,cfont:$('#fCFont').value,cw:$('#fCw').value,scale:$('#fScale').value,cscale:$('#fCScale').value,ik:$('#fIk').value.trim(),spId:$('#fSp').value.trim(),calId:$('#fCalId').value.trim(),note:$('#fNote').value,counts:draft.filter(c=>c.l&&c.d)};
   const city=$('#fCity').value.trim();
   if(city&&city!==S.city){$('#fMsg').textContent='Finding '+city+'…';try{Object.assign(N,await geocode(city))}catch(err){$('#fMsg').textContent='Couldn’t find that city. Try just the city name.';return}}
   if(N.bg==='custom'&&!imgs.length&&!N.urls){$('#fMsg').textContent='Add at least one picture or link, or pick another background style.';return}
-  S=N;save();fonts();cur='';tick();counts();agenda();weather();verse();bgTick();fit();close();
+  S=N;save();fonts();cur='';LS.del('homeboard-verse');ghLoad(true);tick();counts();agenda();weather();verse();bgTick();fit();close();
 });
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dlg').classList.contains('on'))close()});
 $('#fs').addEventListener('click',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch(e){}wake()});
 
 // ---------- start ----------
-fonts();size();tick();counts();agenda();weather();verse();bgTick();fit();loop();wake();
+fonts();size();tick();counts();agenda();weather();verse();bgTick();ghLoad(false);fit();loop();wake();
 spReturn().then(()=>{spPoll();if(spMsg)openDlg()});
 setInterval(tick,1000);
 let lastDay=ymd(new Date());setInterval(()=>{const d=ymd(new Date());if(d!==lastDay){lastDay=d;counts();agenda();verse();weather();fit()}if(still&&skyOn)paint()},60*1000);
