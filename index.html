@@ -13,9 +13,9 @@
    PICTURE: full-bleed animated sky or rotating photos, with glass tiles floating over it
    COLOUR and TYPE: background leads; white text; warm accent #ffc773; Segoe UI (the Xbox font), Open Sans where Segoe isn't installed
    LAYOUT: verse top-left, clock and countdowns bottom-left; weather, now playing, calendar, note in the right column */
-:root{color-scheme:dark;--ink:#fff;--dim:rgba(255,255,255,.74);--acc:#ffc773;--glass:rgba(10,14,30,.3);--font:"Segoe UI Variable Display","Segoe UI","Segoe UI Web (West European)","Open Sans",system-ui,sans-serif}
+:root{color-scheme:dark;--ink:#fff;--dim:rgba(255,255,255,.74);--acc:#ffc773;--glass:rgba(10,14,30,.3);--font:"Segoe UI Variable Display","Segoe UI","Segoe UI Web (West European)","Open Sans",system-ui,sans-serif;--cfont:var(--font);--scale:1;--cscale:1;--cw:300}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;background:#0b1026;color:var(--ink);font:400 clamp(14px,1.2vw,25px)/1.35 var(--font);text-shadow:0 2px 12px rgba(0,0,0,.35)}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1026;color:var(--ink);font:400 calc(clamp(14px,1.2vw,25px)*var(--scale))/1.35 var(--font);text-shadow:0 2px 12px rgba(0,0,0,.35)}
 body.photo{--glass:rgba(8,10,18,.48)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -43,16 +43,32 @@ h2{margin:0 0 .55em;font-weight:600;font-size:.72em;color:var(--dim)}
 #verse{max-width:32em}
 #vText{font-size:1.15em;font-weight:300;line-height:1.45}
 #vRef{margin-top:.5em;color:var(--acc);font-size:.85em;font-weight:600}
-#clock{font-weight:300;font-size:clamp(72px,12.5vw,290px);line-height:.92;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#clock{font-family:var(--cfont);font-weight:var(--cw);font-size:calc(clamp(72px,12.5vw,290px)*var(--cscale));line-height:.92;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
 #clock small{font-size:.26em;font-weight:400;margin-left:.15em;color:var(--dim);letter-spacing:0}
-#date{font-size:clamp(20px,2.3vw,52px);font-weight:300;margin-top:.1em}
+#date{font-family:var(--cfont);font-size:calc(clamp(20px,2.3vw,52px)*var(--scale));font-weight:300;margin-top:.1em}
 #greet{color:var(--acc);font-size:clamp(16px,1.4vw,30px);font-weight:600;margin-top:.15em}
+#fit{max-width:32em}
+.fg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:1.6em}
+.big{font-size:2.3em;font-weight:300;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bars{display:flex;align-items:flex-end;gap:.3em;height:2.6em;margin-top:.6em}
+.bars span{flex:1;background:rgba(255,255,255,.35);border-radius:2px 2px 0 0;min-height:2px}
+.bars span.t{background:#9fb6ff}
+.wn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats{display:flex;flex-wrap:wrap;gap:.2em 1.1em;margin:.3em 0 .5em}
+.stats b{font-size:1.5em;font-weight:300;display:block;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats span{font-size:.75em;color:var(--dim);white-space:nowrap}
 #counts{display:flex;flex-wrap:wrap;gap:.6em 2.2em;margin-top:1.2em}
 .cd .n{font-size:2.2em;font-weight:300;line-height:1;font-variant-numeric:tabular-nums}
 .cd .l{color:var(--dim);font-size:.8em}
 </style>
 <section id="left">
   <div class="panel" id="verse" hidden><h2>Verse of the day</h2><div id="vText"></div><div id="vRef"></div></div>
+  <div class="panel" id="fit" hidden>
+    <div class="fg">
+      <div><h2>Last night</h2><div class="big" id="slH">—</div><div class="muted" id="slSub"></div><div class="bars" id="slBars"></div></div>
+      <div><h2 id="woH">Last workout</h2><div class="wn" id="woN">—</div><div class="stats" id="woS"></div><div class="muted" id="wk"></div></div>
+    </div>
+  </div>
   <div>
     <div id="clock">--:--</div>
     <div id="date">&nbsp;</div>
@@ -126,6 +142,17 @@ h2{margin:0 0 .55em;font-weight:600;font-size:.72em;color:var(--dim)}
     <label for="fName">Name for the greeting</label><input id="fName" maxlength="40" placeholder="e.g. Mike">
     <label for="fH">Clock</label><select id="fH"><option value="12">12-hour</option><option value="24">24-hour</option></select>
 
+    <h4>Fonts</h4>
+    <label for="fFont">Text font</label><select id="fFont"></select>
+    <label for="fCFont">Clock and date font</label><select id="fCFont"></select>
+    <label for="fCw">Clock thickness</label>
+    <select id="fCw"><option value="200">Thin</option><option value="300">Light</option><option value="400">Regular</option><option value="600">Semibold</option><option value="700">Bold</option></select>
+    <label for="fScale">Text size</label>
+    <select id="fScale"><option value="0.85">Small</option><option value="1">Medium</option><option value="1.15">Large</option><option value="1.3">Extra large</option></select>
+    <label for="fCScale">Clock size</label>
+    <select id="fCScale"><option value="0.8">Small</option><option value="1">Medium</option><option value="1.15">Large</option></select>
+    <div id="fPrev" style="margin-top:12px;padding:12px 14px;border-radius:6px;background:#0c1024"><div id="fPrevC" style="font-size:44px;line-height:1">9:41</div><div id="fPrevT">Weather · Partly cloudy · feels 51°</div></div>
+
     <h4>Background</h4>
     <label for="fBg">Style</label>
     <select id="fBg"><option value="sky">Animated sky (default)</option><option value="photos">Random photos</option><option value="custom">My pictures</option></select>
@@ -148,6 +175,10 @@ h2{margin:0 0 .55em;font-weight:600;font-size:.72em;color:var(--dim)}
     <label for="fSp">Spotify Client ID</label><input id="fSp" maxlength="64" placeholder="From developer.spotify.com/dashboard">
     <div class="muted" style="margin-top:8px">Redirect URI to paste into your Spotify app: <code id="redir"></code></div>
     <div class="inl"><button type="button" class="btn sp" id="spGo">Connect Spotify</button><button type="button" class="btn ghost" id="spOff">Disconnect</button><span class="muted" id="spMsg"></span></div>
+
+    <h4>Sleep and workouts (COROS via Intervals.icu)</h4>
+    <label for="fIk">Intervals.icu API key</label><input id="fIk" maxlength="80" placeholder="Settings → Developer Settings on intervals.icu" autocomplete="off">
+    <div class="muted" style="margin-top:6px">Leave empty to hide the tile. Units follow your temperature setting (°F → miles).</div>
 
     <h4>Calendar</h4>
     <label for="fCalId">Google Calendar ID (usually your Gmail address)</label><input id="fCalId" maxlength="120" placeholder="you@gmail.com">
@@ -179,7 +210,7 @@ const tfmt=d=>d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',ho
 // ---------- settings ----------
 const yr=new Date().getFullYear();
 const nextXmas=()=>{const n=new Date();let x=new Date(n.getFullYear(),11,25);if(x<new Date(n.getFullYear(),n.getMonth(),n.getDate()))x=new Date(n.getFullYear()+1,11,25);return ymd(x)};
-const DEF={name:'',h:'12',city:'Atlanta, Georgia',lat:33.749,lon:-84.388,unit:'fahrenheit',calId:'',tr:'kjv',bg:'sky',mins:'15',urls:'',spId:'',
+const DEF={name:'',h:'12',city:'Atlanta, Georgia',lat:33.749,lon:-84.388,unit:'fahrenheit',calId:'',tr:'kjv',ik:'',font:'xbox',cfont:'same',cw:'300',scale:'1',cscale:'1',bg:'sky',mins:'15',urls:'',spId:'',
   note:'Sample note: open ⚙ to write your own.',counts:[{l:'Christmas',d:nextXmas()},{l:'New Year',d:(yr+1)+'-01-01'}]};
 let S={...DEF,...LS.get('homeboard',{})};
 const save=()=>LS.set('homeboard',S);
@@ -277,6 +308,57 @@ async function verse(){
   if(!v){box.hidden=true;setTimeout(verse,10*60*1000);return}
   $('#vText').textContent=v.text;$('#vRef').textContent=v.ref;box.hidden=false;
 }
+
+// ---------- sleep + workouts (Intervals.icu, synced from COROS) ----------
+const hm=s=>{s=Math.round(s/60);return Math.floor(s/60)+'h '+pad(s%60)+'m'};
+async function icu(path){
+  const r=await fetch('https://intervals.icu/api/v1/athlete/0/'+path,{headers:{Authorization:'Basic '+btoa('API_KEY:'+S.ik)}});
+  if(!r.ok)throw new Error(r.status);return r.json();
+}
+let fitBusy=false;
+async function fit(){
+  const box=$('#fit');
+  if(!S.ik){box.hidden=true;return}
+  if(fitBusy)return;fitBusy=true;
+  try{
+    const t=new Date(),old=new Date(t);old.setDate(old.getDate()-7);
+    const mon=new Date(t);mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+    const [well,acts]=await Promise.all([icu(`wellness?oldest=${ymd(old)}&newest=${ymd(t)}`),icu(`activities?oldest=${ymd(old<mon?old:mon)}&newest=${ymd(t)}`)]);
+    const W=(Array.isArray(well)?well:[]).filter(w=>w&&w.id).sort((a,b)=>a.id<b.id?-1:1);
+    const withSleep=W.filter(w=>Number(w.sleepSecs)>0),last=withSleep[withSleep.length-1];
+    if(last){
+      const ago=Math.round((parseDay(ymd(t))-parseDay(last.id))/864e5);
+      $('#slH').textContent=hm(last.sleepSecs);
+      const bits=[];if(last.sleepScore)bits.push('Score '+Math.round(last.sleepScore));if(last.restingHR)bits.push('RHR '+Math.round(last.restingHR));if(last.hrv)bits.push('HRV '+Math.round(last.hrv));
+      if(ago>0)bits.push(ago===1?'from yesterday':ago+' days ago');
+      $('#slSub').textContent=bits.join(' · ');
+      const days=[];for(let i=6;i>=0;i--){const d=new Date(t);d.setDate(d.getDate()-i);const w=W.find(x=>x.id===ymd(d));days.push(w&&Number(w.sleepSecs)||0)}
+      const mx=Math.max(9*3600,...days);
+      $('#slBars').innerHTML=days.map((v,i)=>`<span class="${i===6?'t':''}" style="height:${(v/mx*100).toFixed(0)}%" title="${v?hm(v):'No data'}"></span>`).join('');
+    }else{$('#slH').textContent='—';$('#slSub').textContent='No sleep synced yet';$('#slBars').innerHTML=''}
+    const A=(Array.isArray(acts)?acts:[]).filter(a=>a&&a.start_date_local).sort((a,b)=>a.start_date_local<b.start_date_local?1:-1);
+    const mi=S.unit!=='celsius',du=mi?1609.344:1000,dl=mi?'mi':'km';
+    const a=A[0];
+    if(a){
+      const when=new Date(a.start_date_local),dd=Math.round((parseDay(ymd(t))-parseDay(ymd(when)))/864e5);
+      $('#woH').textContent=dd===0?'Today’s workout':dd===1?'Yesterday’s workout':'Last workout · '+when.toLocaleDateString(undefined,{weekday:'short'});
+      $('#woN').textContent=a.name||a.type||'Workout';
+      const st=[],dist=Number(a.distance)||0,mt=Number(a.moving_time||a.elapsed_time)||0;
+      if(dist>0)st.push([(dist/du).toFixed(dist/du<10?2:1),dl]);
+      if(mt)st.push([mt>=3600?Math.floor(mt/3600)+':'+pad(Math.floor(mt%3600/60))+':'+pad(mt%60):Math.floor(mt/60)+':'+pad(mt%60),'time']);
+      if(/run|walk|hike/i.test(a.type||'')&&dist>0&&mt){const p=mt/(dist/du);st.push([Math.floor(p/60)+':'+pad(Math.round(p%60)%60),'/'+dl])}
+      if(a.average_heartrate)st.push([Math.round(a.average_heartrate),'avg HR']);
+      $('#woS').innerHTML=st.map(x=>`<div><b>${esc(x[0])}</b><span>${esc(x[1])}</span></div>`).join('');
+    }else{$('#woH').textContent='Workouts';$('#woN').textContent='None in the last week';$('#woS').innerHTML=''}
+    const wk=A.filter(x=>new Date(x.start_date_local)>=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()));
+    const wd=wk.reduce((s,x)=>s+(Number(x.distance)||0),0);
+    $('#wk').textContent='This week: '+wk.length+' workout'+(wk.length===1?'':'s')+(wd?' · '+(wd/du).toFixed(1)+' '+dl:'');
+    box.hidden=false;
+  }catch(e){
+    if(String(e.message)==='401'||String(e.message)==='403'){$('#slH').textContent='—';$('#slSub').textContent='Intervals.icu rejected the API key. Check it in ⚙.';$('#woN').textContent='';$('#woS').innerHTML='';$('#wk').textContent='';box.hidden=false}
+  }finally{fitBusy=false}
+}
+setInterval(fit,30*60*1000);
 
 // ---------- Spotify now playing (PKCE, no server) ----------
 let sp=LS.get('homeboard-sp',null),spNow=null,spAt=0,spMsg='';
@@ -391,6 +473,39 @@ let shift=0;setInterval(()=>{shift=(shift+1)%4;const o=[[0,0],[6,-4],[-5,5],[4,6
 async function wake(){try{await navigator.wakeLock?.request('screen')}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
 
+// ---------- fonts ----------
+const FONTS={
+ xbox:['Segoe UI (Xbox)','"Segoe UI Variable Display","Segoe UI","Segoe UI Web (West European)","Open Sans",system-ui,sans-serif',''],
+ inter:['Inter','"Inter",sans-serif','Inter:wght@200;300;400;600;700'],
+ outfit:['Outfit','"Outfit",sans-serif','Outfit:wght@200;300;400;600;700'],
+ montserrat:['Montserrat','"Montserrat",sans-serif','Montserrat:wght@200;300;400;600;700'],
+ poppins:['Poppins','"Poppins",sans-serif','Poppins:wght@200;300;400;600;700'],
+ nunito:['Nunito (rounded)','"Nunito",sans-serif','Nunito:wght@200;300;400;600;700'],
+ quicksand:['Quicksand (soft)','"Quicksand",sans-serif','Quicksand:wght@300;400;600;700'],
+ roboto:['Roboto (Android)','"Roboto",sans-serif','Roboto:wght@300;400;700'],
+ playfair:['Playfair Display (elegant serif)','"Playfair Display",Georgia,serif','Playfair+Display:wght@400;600;700'],
+ lora:['Lora (book serif)','"Lora",Georgia,serif','Lora:wght@400;600;700'],
+ bebas:['Bebas Neue (tall caps)','"Bebas Neue",Impact,sans-serif','Bebas+Neue'],
+ orbitron:['Orbitron (sci-fi)','"Orbitron",sans-serif','Orbitron:wght@400;600;700'],
+ mono:['JetBrains Mono (digital)','"JetBrains Mono",monospace','JetBrains+Mono:wght@200;300;400;600;700']
+};
+const loaded=new Set();
+function loadFont(k){const f=FONTS[k];if(!f||!f[2]||loaded.has(k))return;loaded.add(k);const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+f[2]+'&display=swap';document.head.appendChild(l)}
+function fontCss(k){return (FONTS[k]||FONTS.xbox)[1]}
+function fonts(){
+  const R=document.documentElement.style,cf=S.cfont==='same'?S.font:S.cfont;
+  loadFont(S.font);loadFont(cf);
+  R.setProperty('--font',fontCss(S.font));R.setProperty('--cfont',fontCss(cf));
+  R.setProperty('--cw',S.cw);R.setProperty('--scale',S.scale);R.setProperty('--cscale',S.cscale);
+}
+function prev(){
+  const f=$('#fFont').value,c=$('#fCFont').value==='same'?f:$('#fCFont').value;loadFont(f);loadFont(c);
+  $('#fPrevT').style.fontFamily=fontCss(f);$('#fPrevC').style.fontFamily=fontCss(c);$('#fPrevC').style.fontWeight=$('#fCw').value;
+}
+$('#fFont').innerHTML=Object.entries(FONTS).map(([k,v])=>`<option value="${k}">${esc(v[0])}</option>`).join('');
+$('#fCFont').innerHTML='<option value="same">Same as text</option>'+$('#fFont').innerHTML;
+['fFont','fCFont','fCw'].forEach(id=>$('#'+id).addEventListener('change',prev));
+
 // ---------- settings dialog ----------
 let draft=[];
 const rowHTML=(c,i)=>`<div class="row"><input aria-label="Countdown name" data-i="${i}" data-k="l" value="${esc(c.l)}" placeholder="Event"><input aria-label="Countdown date" type="date" data-i="${i}" data-k="d" value="${esc(c.d)}"><button type="button" class="btn ghost" data-del="${i}" aria-label="Remove">✕</button></div>`;
@@ -398,9 +513,9 @@ const drawRows=()=>{$('#rows').innerHTML=draft.map(rowHTML).join('')};
 function spStatus(){$('#spMsg').textContent=spMsg||(sp?'Connected':'Not connected');$('#spOff').hidden=!sp}
 function openDlg(){
   draft=S.counts.map(c=>({...c}));drawRows();
-  const F={fName:S.name,fH:S.h,fBg:S.bg,fMins:S.mins,fUrls:S.urls,fCity:S.city,fU:S.unit,fTr:S.tr,fSp:S.spId,fCalId:S.calId,fNote:S.note};
+  const F={fName:S.name,fH:S.h,fBg:S.bg,fMins:S.mins,fUrls:S.urls,fCity:S.city,fU:S.unit,fTr:S.tr,fIk:S.ik,fFont:S.font,fCFont:S.cfont,fCw:S.cw,fScale:S.scale,fCScale:S.cscale,fSp:S.spId,fCalId:S.calId,fNote:S.note};
   for(const k in F)$('#'+k).value=F[k];
-  $('#redir').textContent=pageURL();$('#fMsg').textContent='';upInfo();spStatus();
+  $('#redir').textContent=pageURL();prev();$('#fMsg').textContent='';upInfo();spStatus();
   $('#dlg').classList.add('on');$('#fName').focus();
 }
 function close(){$('#dlg').classList.remove('on');$('#gear').focus()}
@@ -419,20 +534,20 @@ $('#spGo').addEventListener('click',()=>{S.spId=$('#fSp').value.trim();save();sp
 $('#spOff').addEventListener('click',()=>{sp=null;spSave();spNow=null;spMsg='';spRender();spStatus()});
 $('#f').addEventListener('submit',async e=>{
   e.preventDefault();
-  const N={...S,name:$('#fName').value.trim(),h:$('#fH').value,bg:$('#fBg').value,mins:$('#fMins').value,urls:$('#fUrls').value.trim(),unit:$('#fU').value,tr:$('#fTr').value,spId:$('#fSp').value.trim(),calId:$('#fCalId').value.trim(),note:$('#fNote').value,counts:draft.filter(c=>c.l&&c.d)};
+  const N={...S,name:$('#fName').value.trim(),h:$('#fH').value,bg:$('#fBg').value,mins:$('#fMins').value,urls:$('#fUrls').value.trim(),unit:$('#fU').value,tr:$('#fTr').value,font:$('#fFont').value,cfont:$('#fCFont').value,cw:$('#fCw').value,scale:$('#fScale').value,cscale:$('#fCScale').value,ik:$('#fIk').value.trim(),spId:$('#fSp').value.trim(),calId:$('#fCalId').value.trim(),note:$('#fNote').value,counts:draft.filter(c=>c.l&&c.d)};
   const city=$('#fCity').value.trim();
   if(city&&city!==S.city){$('#fMsg').textContent='Finding '+city+'…';try{Object.assign(N,await geocode(city))}catch(err){$('#fMsg').textContent='Couldn’t find that city. Try just the city name.';return}}
   if(N.bg==='custom'&&!imgs.length&&!N.urls){$('#fMsg').textContent='Add at least one picture or link, or pick another background style.';return}
-  S=N;save();cur='';tick();counts();agenda();weather();verse();bgTick();close();
+  S=N;save();fonts();cur='';tick();counts();agenda();weather();verse();bgTick();fit();close();
 });
 addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#dlg').classList.contains('on'))close()});
 $('#fs').addEventListener('click',async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch(e){}wake()});
 
 // ---------- start ----------
-size();tick();counts();agenda();weather();verse();bgTick();loop();wake();
+fonts();size();tick();counts();agenda();weather();verse();bgTick();fit();loop();wake();
 spReturn().then(()=>{spPoll();if(spMsg)openDlg()});
 setInterval(tick,1000);
-let lastDay=ymd(new Date());setInterval(()=>{const d=ymd(new Date());if(d!==lastDay){lastDay=d;counts();agenda();verse();weather()}if(still&&skyOn)paint()},60*1000);
+let lastDay=ymd(new Date());setInterval(()=>{const d=ymd(new Date());if(d!==lastDay){lastDay=d;counts();agenda();verse();weather();fit()}if(still&&skyOn)paint()},60*1000);
 }
 </script>
 </body>
