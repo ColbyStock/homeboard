@@ -28,7 +28,7 @@ body.photo{--glass:rgba(8,10,18,.48)}
 .ph.on{opacity:1}
 #scrim{background:linear-gradient(90deg,rgba(0,0,0,.45),rgba(0,0,0,.1) 45%,rgba(0,0,0,.35));opacity:0;transition:opacity 1s}
 body.photo #scrim{opacity:1}
-#stage{position:fixed;inset:0;padding:5vh 4.5vw;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:3vh 3.5vw;transition:transform 4s ease}
+#stage{position:fixed;inset:0;padding:5vh 4.5vw;display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:3vh 3.5vw;transition:transform 4s ease}
 .panel{background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:.45em;padding:1em 1.2em}
 h2{margin:0 0 .55em;font-weight:600;font-size:.72em;color:var(--dim)}
 .muted{color:var(--dim);font-size:.85em}
@@ -39,15 +39,17 @@ h2{margin:0 0 .55em;font-weight:600;font-size:.72em;color:var(--dim)}
 <div id="stage">
 
 <style>
-#left{display:flex;flex-direction:column;justify-content:space-between;gap:3vh}
-#verse{max-width:32em}
+#left{display:flex;flex-direction:column;justify-content:space-between;gap:2.4vh;min-height:0}
+#verse{max-width:46em}
+#verse.long #vText{font-size:1em}
 #vText{font-size:1.15em;font-weight:300;line-height:1.45}
 #vRef{margin-top:.5em;color:var(--acc);font-size:.85em;font-weight:600}
-#clock{font-family:var(--cfont);font-weight:var(--cw);font-size:calc(clamp(72px,12.5vw,290px)*var(--cscale));line-height:.92;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
+#clock{font-family:var(--cfont);font-weight:var(--cw);font-size:calc(min(12.5vw,23vh,290px)*var(--cscale));line-height:.92;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap}
 #clock small{font-size:.26em;font-weight:400;margin-left:.15em;color:var(--dim);letter-spacing:0}
 #date{font-family:var(--cfont);font-size:calc(clamp(20px,2.3vw,52px)*var(--scale));font-weight:300;margin-top:.1em}
+#timeP{align-self:flex-start;padding:.6em 1.6em 1.1em}
 #greet{color:var(--acc);font-size:clamp(16px,1.4vw,30px);font-weight:600;margin-top:.15em}
-#fit{max-width:32em}
+#fit{max-width:46em}
 .fg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:1.6em}
 .big{font-size:2.3em;font-weight:300;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
 .bars{display:flex;align-items:flex-end;gap:.3em;height:2.6em;margin-top:.6em}
@@ -62,14 +64,14 @@ h2{margin:0 0 .55em;font-weight:600;font-size:.72em;color:var(--dim)}
 .cd .l{color:var(--dim);font-size:.8em}
 </style>
 <section id="left">
-  <div class="panel" id="verse" hidden><h2>Verse of the day</h2><div id="vText"></div><div id="vRef"></div></div>
+  <div class="panel" id="verse" hidden><h2 id="vH">Verse of the day</h2><div id="vText"></div><div id="vRef"></div></div>
   <div class="panel" id="fit" hidden>
     <div class="fg">
       <div><h2>Last night</h2><div class="big" id="slH">—</div><div class="muted" id="slSub"></div><div class="bars" id="slBars"></div></div>
       <div><h2 id="woH">Last workout</h2><div class="wn" id="woN">—</div><div class="stats" id="woS"></div><div class="muted" id="wk"></div></div>
     </div>
   </div>
-  <div>
+  <div class="panel" id="timeP">
     <div id="clock">--:--</div>
     <div id="date">&nbsp;</div>
     <div id="greet">&nbsp;</div>
@@ -80,6 +82,12 @@ h2{margin:0 0 .55em;font-weight:600;font-size:.72em;color:var(--dim)}
 <style>
 #side{display:flex;flex-direction:column;gap:2.4vh;min-height:0}
 #wx .now{display:flex;align-items:center;gap:.6em}
+#wx .top{display:flex;align-items:center;gap:1.4em}
+#wx .hrs{flex:1;display:flex;justify-content:space-between;gap:.3em;overflow:hidden;text-align:center;font-size:.78em;border-left:1px solid rgba(255,255,255,.18);padding-left:1em}
+#wx .hrs div{flex:none;min-width:3em}
+#wx .hrs svg{width:1.8em;height:1.8em;display:block;margin:.1em auto}
+#wx .hrs i{font-style:normal;color:var(--dim)}
+#wx .cond2{color:var(--dim);font-size:.85em;margin-top:.4em}
 #wx .now svg{width:3.4em;height:3.4em;flex:none}
 #wx .tmp{font-size:3.2em;font-weight:300;line-height:1;font-variant-numeric:tabular-nums}
 #wx .cond{color:var(--dim);font-size:.85em}
@@ -173,6 +181,8 @@ h2{margin:0 0 .55em;font-weight:600;font-size:.72em;color:var(--dim)}
     <select id="fTr"><option value="niv">NIV (needs YouVersion key)</option><option value="nlt">NLT (needs YouVersion key)</option><option value="esv">ESV (needs YouVersion key)</option><option value="nkjv">NKJV (needs YouVersion key)</option><option value="csb">CSB (needs YouVersion key)</option><option value="kjv">King James Version</option><option value="web">World English Bible</option><option value="off">Hide the verse</option></select>
     <label for="fYv">YouVersion app key (free, from platform.youversion.com)</label><input id="fYv" maxlength="120" autocomplete="off" placeholder="Needed for NIV, NLT, ESV, NKJV, CSB">
     <div class="muted" style="margin-top:6px">With a key, the board shows the YouVersion (Bible App) verse of the day.</div>
+    <label for="fPinT">Pinned verse (shown instead of the daily verse; clear it to go back to daily)</label><textarea id="fPinT" maxlength="800"></textarea>
+    <label for="fPinR">Pinned verse reference</label><input id="fPinR" maxlength="80" placeholder="e.g. Galatians 2:19-20 · NIV">
 
     <h4>Spotify</h4>
     <label for="fSp">Spotify Client ID</label><input id="fSp" maxlength="64" placeholder="From developer.spotify.com/dashboard">
@@ -213,7 +223,7 @@ const tfmt=d=>d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',ho
 // ---------- settings ----------
 const yr=new Date().getFullYear();
 const nextXmas=()=>{const n=new Date();let x=new Date(n.getFullYear(),11,25);if(x<new Date(n.getFullYear(),n.getMonth(),n.getDate()))x=new Date(n.getFullYear()+1,11,25);return ymd(x)};
-const DEF={name:'',h:'12',city:'Atlanta, Georgia',lat:33.749,lon:-84.388,unit:'fahrenheit',calId:'',tr:'kjv',yv:'',ik:'',font:'xbox',cfont:'same',cw:'300',scale:'1',cscale:'1',bg:'sky',mins:'15',urls:'',spId:'',
+const DEF={name:'',h:'12',city:'Atlanta, Georgia',lat:33.749,lon:-84.388,unit:'fahrenheit',calId:'',tr:'kjv',yv:'',pinT:'For through the law I died to the law so that I might live for God. I have been crucified with Christ and I no longer live, but Christ lives in me. The life I now live in the body, I live by faith in the Son of God, who loved me and gave himself for me.',pinR:'Galatians 2:19-20 · NIV',ik:'',font:'xbox',cfont:'same',cw:'300',scale:'1',cscale:'1',bg:'sky',mins:'15',urls:'',spId:'',
   note:'Sample note: open ⚙ to write your own.',counts:[{l:'Christmas',d:nextXmas()},{l:'New Year',d:(yr+1)+'-01-01'}]};
 let S={...DEF,...LS.get('homeboard',{})};
 const save=()=>LS.set('homeboard',S);
@@ -275,14 +285,18 @@ let wxFails=0;
 async function weather(){
   try{
     const u=S.unit==='celsius'?'celsius':'fahrenheit';
-    const url=`https://api.open-meteo.com/v1/forecast?latitude=${S.lat}&longitude=${S.lon}&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&temperature_unit=${u}&wind_speed_unit=${u==='celsius'?'kmh':'mph'}&timezone=auto&forecast_days=5`;
+    const url=`https://api.open-meteo.com/v1/forecast?latitude=${S.lat}&longitude=${S.lon}&current=temperature_2m,apparent_temperature,weather_code,is_day,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&temperature_unit=${u}&wind_speed_unit=${u==='celsius'?'kmh':'mph'}&hourly=temperature_2m,weather_code,is_day,precipitation_probability&timezone=auto&forecast_days=5`;
     const r=await fetch(url);if(!r.ok)throw new Error(r.status);
     const j=await r.json(),c=j.current,d=j.daily,[ic,label]=wmo(c.weather_code,c.is_day);
     $('#wxT').textContent='Weather · '+S.city;
     const days=d.time.map((t,i)=>{const [di]=wmo(d.weather_code[i],1);
       return`<div><b>${i===0?'Today':esc(parseDay(t).toLocaleDateString(undefined,{weekday:'short'}))}</b>${ICON[di]}${Math.round(d.temperature_2m_max[i])}° <i>${Math.round(d.temperature_2m_min[i])}°</i><br><i>${Number(d.precipitation_probability_max[i])||0}% rain</i></div>`}).join('');
     const sr=new Date(d.sunrise[0]),ss=new Date(d.sunset[0]);
-    $('#wxB').innerHTML=`<div class="now">${ICON[ic]}<div><div class="tmp">${Math.round(c.temperature_2m)}°</div><div class="cond">${label} · feels ${Math.round(c.apparent_temperature)}° · wind ${Math.round(c.wind_speed_10m)} ${u==='celsius'?'km/h':'mph'}</div></div></div>
+    const H=j.hourly||{time:[]},nowH=new Date();nowH.setMinutes(0,0,0);
+    let hi=H.time.findIndex(t=>new Date(t)>nowH);if(hi<0)hi=0;
+    const hrs=H.time.slice(hi,hi+6).map((t,k)=>{const i=hi+k,[hc]=wmo(H.weather_code[i],H.is_day[i]),p=Number(H.precipitation_probability&&H.precipitation_probability[i])||0;
+      return`<div><b>${esc(new Date(t).toLocaleTimeString(undefined,{hour:'numeric',hour12:S.h==='12'}).replace(':00',''))}</b>${ICON[hc]}${Math.round(H.temperature_2m[i])}°<br><i>${p>=20?p+'%':'&nbsp;'}</i></div>`}).join('');
+    $('#wxB').innerHTML=`<div class="top"><div class="now">${ICON[ic]}<div class="tmp">${Math.round(c.temperature_2m)}°</div></div><div class="hrs">${hrs}</div></div><div class="cond2">${label} · feels ${Math.round(c.apparent_temperature)}° · wind ${Math.round(c.wind_speed_10m)} ${u==='celsius'?'km/h':'mph'}</div>
       <div class="sun"><span>${ICON.rise}Sunrise ${esc(tfmt(sr))}</span><span>${ICON.set}Sunset ${esc(tfmt(ss))}</span></div><div class="days">${days}</div>`;
     wxFails=0;
   }catch(e){if(++wxFails>2||!$('#wxB .now'))$('#wxB').innerHTML='<div class="muted">Weather unavailable right now. Retrying…</div>'}
@@ -302,6 +316,9 @@ const plain=h=>new DOMParser().parseFromString(String(h||''),'text/html').body.t
 async function verse(){
   const box=$('#verse');
   if(S.tr==='off'){box.hidden=true;return}
+  box.classList.toggle('long',(S.pinT||'').length>160);
+  if(S.pinT){$('#vH').textContent='Verse';$('#vText').textContent=S.pinT;$('#vRef').textContent=S.pinR||'';box.hidden=false;return}
+  $('#vH').textContent='Verse of the day';
   const day=ymd(new Date()),key='homeboard-verse';
   let v=LS.get(key,null),note='';
   if(!v||v.day!==day||v.tr!==S.tr){
@@ -557,7 +574,7 @@ const drawRows=()=>{$('#rows').innerHTML=draft.map(rowHTML).join('')};
 function spStatus(){$('#spMsg').textContent=spMsg||(sp?'Connected':'Not connected');$('#spOff').hidden=!sp}
 function openDlg(){
   draft=S.counts.map(c=>({...c}));drawRows();
-  const F={fName:S.name,fH:S.h,fBg:S.bg,fMins:S.mins,fUrls:S.urls,fCity:S.city,fU:S.unit,fTr:S.tr,fYv:S.yv,fIk:S.ik,fFont:S.font,fCFont:S.cfont,fCw:S.cw,fScale:S.scale,fCScale:S.cscale,fSp:S.spId,fCalId:S.calId,fNote:S.note};
+  const F={fName:S.name,fH:S.h,fBg:S.bg,fMins:S.mins,fUrls:S.urls,fCity:S.city,fU:S.unit,fTr:S.tr,fYv:S.yv,fPinT:S.pinT,fPinR:S.pinR,fIk:S.ik,fFont:S.font,fCFont:S.cfont,fCw:S.cw,fScale:S.scale,fCScale:S.cscale,fSp:S.spId,fCalId:S.calId,fNote:S.note};
   for(const k in F)$('#'+k).value=F[k];
   $('#redir').textContent=pageURL();prev();$('#ghMsg').innerHTML='Put pictures in a folder named <code>photos</code> in your homeboard repository.'+(gh.list.length?' '+gh.list.length+' found.':gh.err?' '+esc(gh.err):'');$('#fMsg').textContent='';upInfo();spStatus();
   $('#dlg').classList.add('on');$('#fName').focus();
@@ -578,7 +595,7 @@ $('#spGo').addEventListener('click',()=>{S.spId=$('#fSp').value.trim();save();sp
 $('#spOff').addEventListener('click',()=>{sp=null;spSave();spNow=null;spMsg='';spRender();spStatus()});
 $('#f').addEventListener('submit',async e=>{
   e.preventDefault();
-  const N={...S,name:$('#fName').value.trim(),h:$('#fH').value,bg:$('#fBg').value,mins:$('#fMins').value,urls:$('#fUrls').value.trim(),unit:$('#fU').value,tr:$('#fTr').value,yv:$('#fYv').value.trim(),font:$('#fFont').value,cfont:$('#fCFont').value,cw:$('#fCw').value,scale:$('#fScale').value,cscale:$('#fCScale').value,ik:$('#fIk').value.trim(),spId:$('#fSp').value.trim(),calId:$('#fCalId').value.trim(),note:$('#fNote').value,counts:draft.filter(c=>c.l&&c.d)};
+  const N={...S,name:$('#fName').value.trim(),h:$('#fH').value,bg:$('#fBg').value,mins:$('#fMins').value,urls:$('#fUrls').value.trim(),unit:$('#fU').value,tr:$('#fTr').value,yv:$('#fYv').value.trim(),pinT:$('#fPinT').value.trim(),pinR:$('#fPinR').value.trim(),font:$('#fFont').value,cfont:$('#fCFont').value,cw:$('#fCw').value,scale:$('#fScale').value,cscale:$('#fCScale').value,ik:$('#fIk').value.trim(),spId:$('#fSp').value.trim(),calId:$('#fCalId').value.trim(),note:$('#fNote').value,counts:draft.filter(c=>c.l&&c.d)};
   const city=$('#fCity').value.trim();
   if(city&&city!==S.city){$('#fMsg').textContent='Finding '+city+'…';try{Object.assign(N,await geocode(city))}catch(err){$('#fMsg').textContent='Couldn’t find that city. Try just the city name.';return}}
   if(N.bg==='custom'&&!imgs.length&&!N.urls){$('#fMsg').textContent='Add at least one picture or link, or pick another background style.';return}
